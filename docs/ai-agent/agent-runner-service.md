@@ -151,7 +151,7 @@ See [git-agent-workflow.md](git-agent-workflow.md) for the tools, the credential
 
 ### Hooks
 
-`internal/repository/postgres/agent_repository.go` loads an agent's `agent_hooks` rows ordered by `(position, id)` into `agent.Config.Hooks` on every turn (the trigger payload carries only IDs; the runner reads Postgres directly). For `llm` agents, `executor.configurePermissionGate` installs matching enabled `tool.call.before` hooks at the ACP `session/request_permission` seam; the hook command receives the JSON trigger on stdin and its exit code decides allow/block (see `internal/hooks`). Other lifecycle events are stored for later phases and are not executed yet.
+`internal/repository/postgres/agent_repository.go` loads an agent's `agent_hooks` rows ordered by `(position, id)` into `agent.Config.Hooks` on every turn (the trigger payload carries only IDs; the runner reads Postgres directly). For `llm` agents, `executor.configurePermissionGate` installs matching enabled `tool.call.before` hooks at the ACP `session/request_permission` seam; the hook command receives the JSON trigger on stdin and its exit code decides allow/block (see `internal/hooks`). The remaining lifecycle events run in the executor (`lifecycle_hooks.go`): `session.start` once per new session, `turn.start` before every prompt, `turn.end` after a successful prompt, with `session.start`/`turn.start` stdout prepended to the prompt message; `tool.call.after` runs in the ACP client when a tool call reaches a terminal status. Non-blocking events are observational: hook errors and timeouts are logged and never fail the turn, and exit code 2 has no effect outside `tool.call.before`.
 
 ---
 

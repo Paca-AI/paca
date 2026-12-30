@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -152,36 +151,6 @@ func titleToolName(title string) string {
 	return strings.TrimSpace(name)
 }
 
-func matchingPermissionHooks(all []hooks.Hook, toolNames []string) []hooks.Hook {
-	ordered := append([]hooks.Hook(nil), all...)
-	sort.SliceStable(ordered, func(i, j int) bool {
-		return ordered[i].Position < ordered[j].Position
-	})
-	matched := make([]hooks.Hook, 0, len(ordered))
-	for _, hook := range ordered {
-		if !hook.Enabled || hook.Event != hooks.EventToolCallBefore {
-			continue
-		}
-		if !matcherMatchesTool(hook.Matcher, toolNames) {
-			continue
-		}
-		matched = append(matched, hook)
-	}
-	return matched
-}
-
-func matcherMatchesTool(matcher string, toolNames []string) bool {
-	if matcher == "" || matcher == "*" {
-		return true
-	}
-	for _, name := range toolNames {
-		if matcher == name {
-			return true
-		}
-	}
-	return false
-}
-
 func (c *Client) permissionOutcome(
 	ctx context.Context,
 	frame rpcFrame,
@@ -204,7 +173,7 @@ func (c *Client) permissionOutcome(
 		known = toolNames[toolCall.ToolCallID]
 	}
 	tool, toolNamesForMatcher := toolCall.context(known)
-	for _, hook := range matchingPermissionHooks(gate.Hooks, toolNamesForMatcher) {
+	for _, hook := range hooks.MatchingHooks(gate.Hooks, hooks.EventToolCallBefore, toolNamesForMatcher) {
 		trigger := hooks.Trigger{
 			Event:          hooks.EventToolCallBefore,
 			HookID:         hook.ID,

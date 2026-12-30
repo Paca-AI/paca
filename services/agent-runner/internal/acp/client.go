@@ -621,6 +621,7 @@ func (c *Client) awaitTurn(
 ) (stopReason string, usage *Usage, err error) {
 	toolCalls := 0
 	toolNames := make(map[string]gooseToolIdentity)
+	afterFired := make(map[string]bool)
 	for {
 		// Checked at the top of every iteration, not only when a channel
 		// receive itself fails — mirrors the previous single-stream
@@ -655,6 +656,11 @@ func (c *Client) awaitTurn(
 					if maxToolCalls > 0 && toolCalls > maxToolCalls {
 						return "", nil, ErrMaxToolCalls
 					}
+				}
+				if note.Update.Kind == UpdateToolCallUpdate {
+					// Before onEvent below, so executor-side enrichment
+					// (diffs) observes any files the hook touched.
+					c.runToolCallAfterHooks(ctx, note.Update.raw, id, toolCalls, toolNames, afterFired)
 				}
 				if onEvent != nil {
 					onEvent(Event{Kind: note.Update.Kind, Raw: note.Update.raw})
