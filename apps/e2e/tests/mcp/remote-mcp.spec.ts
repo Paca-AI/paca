@@ -25,6 +25,7 @@ import {
 	newRunId,
 	RESTRICTED_PASSWORD,
 } from "../helpers/e2e-api";
+import { createTaskWith, doneStatusId } from "../helpers/initiatives";
 
 const PREFIX = "E2E_RMCP_";
 const MCP_URL = `${BASE_URL}/mcp`;
@@ -261,6 +262,64 @@ test.describe("Remote MCP", () => {
 			await closeSession(client, key.key, session);
 		} finally {
 			await request.delete(`${API_URL}/users/me/api-keys/${key.id}`);
+			await client.dispose();
+		}
+	});
+
+	test("list_tasks resumes a filtered page when the caller drops cursor padding", async ({
+		request,
+		playwright,
+	}) => {
+		await authRequest(request);
+		const projectId = await createProject(
+			request,
+			`${PREFIX}tasks_${newRunId()}`,
+		);
+		const statusId = await doneStatusId(request, projectId);
+		await createTaskWith(request, projectId, {
+			title: "Finished A",
+			status_id: statusId,
+		});
+		await createTaskWith(request, projectId, { title: "Still open" });
+		await createTaskWith(request, projectId, {
+			title: "Finished B",
+			status_id: statusId,
+		});
+
+		const client = await playwright.request.newContext();
+		const key = await createKey(request, `${PREFIX}tasks`);
+		try {
+			const session = await openSession(client, key.key);
+			const list = async (cursor?: string) => {
+				const reply = await call(client, key.key, session, "tools/call", {
+					name: "list_tasks",
+					arguments: { projectId, statusId, pageSize: 1, cursor },
+				});
+				expect(reply.error).toBeUndefined();
+				const text = reply.result?.content?.[0]?.text ?? "";
+				expect(reply.result?.isError, text).toBeFalsy();
+				return text;
+			};
+
+			const first = await list();
+			const cursor = first.match(/^next_cursor: (\S+)$/m)?.[1] ?? "";
+			expect(cursor).not.toBe("");
+			// Timestamp precision can make the token need no padding. In that
+			// case a trailing JSON space preserves the key but forces padding.
+			const unpadded = cursor.endsWith("=")
+				? cursor.replace(/=+$/, "")
+				: Buffer.from(`${Buffer.from(cursor, "base64url")} `).toString(
+						"base64url",
+					);
+			const second = await list(unpadded);
+			expect(second).not.toContain("next_cursor");
+			expect(first + second).toContain("Finished A");
+			expect(first + second).toContain("Finished B");
+			expect(first + second).not.toContain("Still open");
+			await closeSession(client, key.key, session);
+		} finally {
+			await request.delete(`${API_URL}/users/me/api-keys/${key.id}`);
+			await request.delete(`${API_URL}/projects/${projectId}`);
 			await client.dispose();
 		}
 	});
