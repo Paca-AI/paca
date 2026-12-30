@@ -116,7 +116,8 @@
 			"title": "Déplacer {{name}}",
 			"titleMany": "Déplacer {{count}} éléments",
 			"here": "Déplacer ici",
-			"noFolders": "Aucun dossier ici"
+			"noFolders": "Aucun dossier ici",
+			"oneTask": "Les fichiers d’une tâche ne peuvent être déplacés qu’au sein de cette tâche. Sélectionnez les éléments d’une seule tâche à la fois."
 		},
 		"deleteForever": {
 			"title": "Supprimer définitivement ?",

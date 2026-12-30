@@ -36,7 +36,7 @@ const pathTo = (id: string | null): FileNode[] => {
 	return node ? [...pathTo(node.parent_id), node] : [];
 };
 
-function open(node: FileNode) {
+function open(...nodes: FileNode[]) {
 	const onMove = vi.fn();
 	const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	render(
@@ -45,8 +45,8 @@ function open(node: FileNode) {
 				open
 				scope={{ projectId: "p" }}
 				scopeName="Project"
-				nodes={[node]}
-				startFolderId={node.parent_id}
+				nodes={nodes}
+				startFolderId={nodes[0].parent_id}
 				pending={false}
 				onMove={onMove}
 				onClose={() => {}}
@@ -95,5 +95,22 @@ describe("MoveDialog", () => {
 		await userEvent.click(await button("Project"));
 		await button("Reports");
 		absent("Task attachments");
+	});
+
+	it("does not move items of a task together with others", async () => {
+		open(file("logo.png", "Designs"), file("budget.xlsx", null));
+
+		await screen.findByText(/can only be moved inside that task/);
+		await userEvent.click(await button("PACA-1"));
+		expect(await button("Move here")).toBeDisabled();
+	});
+
+	it("moves items of one task together, wherever they are in it", async () => {
+		const onMove = open(file("logo.png", "Designs"), file("a.txt", "PACA-1"));
+
+		await userEvent.click(await button("PACA-1"));
+		await userEvent.click(await button("Notes"));
+		await userEvent.click(await button("Move here"));
+		expect(onMove).toHaveBeenCalledWith("Notes");
 	});
 });

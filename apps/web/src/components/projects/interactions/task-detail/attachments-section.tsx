@@ -26,6 +26,11 @@ interface AttachmentsSectionProps {
 	canEdit?: boolean;
 }
 
+/** The open "New folder" dialog; without a parent the folder goes to the top. */
+interface NewFolder {
+	parent: AttachmentFolder | null;
+}
+
 export function AttachmentsSection({
 	projectId,
 	taskId,
@@ -38,10 +43,7 @@ export function AttachmentsSection({
 	// Where the files of the open file picker go; null is the top.
 	const pickTarget = useRef<AttachmentFolder | null>(null);
 	const [isDragOver, setIsDragOver] = useState(false);
-	/** The folder dialog: closed, or open for a new folder in `parent`. */
-	const [newFolder, setNewFolder] = useState<{
-		parent: AttachmentFolder | null;
-	} | null>(null);
+	const [newFolder, setNewFolder] = useState<NewFolder | null>(null);
 	const refresh = () =>
 		void qc.invalidateQueries({
 			queryKey: taskAttachmentsKey(projectId, taskId),
@@ -94,9 +96,11 @@ export function AttachmentsSection({
 	// ── New folder mutation ────────────────────────────────────────────────
 	const folderMutation = useMutation({
 		meta: { success: "created", subject: "folder" },
-		mutationFn: (name: string) =>
-			createAttachmentFolder(projectId, taskId, name, newFolder?.parent?.id),
-		onSuccess: () => setNewFolder(null),
+		mutationFn: ({ name, dialog }: { name: string; dialog: NewFolder }) =>
+			createAttachmentFolder(projectId, taskId, name, dialog.parent?.id),
+		// Unless the dialog was closed and opened for another folder meanwhile.
+		onSuccess: (_folder, { dialog }) =>
+			setNewFolder((open) => (open === dialog ? null : open)),
 		onSettled: refresh,
 		onError: (err: unknown) => {
 			const code = getApiErrorCode(err);
@@ -156,7 +160,9 @@ export function AttachmentsSection({
 						<button
 							type="button"
 							onClick={() => setNewFolder({ parent: null })}
-							className="flex size-7 items-center justify-center rounded-lg text-muted-foreground/90 hover:text-foreground hover:bg-muted/50 transition-all duration-150"
+							// Without the folders a new one would not be shown.
+							disabled={!foldersQuery.data}
+							className="flex size-7 items-center justify-center rounded-lg text-muted-foreground/90 hover:text-foreground hover:bg-muted/50 transition-all duration-150 disabled:opacity-50"
 							aria-label={tFiles("dialogs.newFolder.title")}
 						>
 							<FolderPlus className="size-3.5" />
@@ -182,7 +188,7 @@ export function AttachmentsSection({
 
 			{/* Folders first, then the files next to them. If the folders cannot
 			    be loaded, every file is listed, so none is hidden. */}
-			{!foldersQuery.isPending && (
+			{(foldersQuery.data || foldersQuery.failureCount > 0) && (
 				<div className="space-y-2 empty:hidden">
 					{folders
 						.filter((f) => f.parent_id === rootId)
@@ -206,7 +212,9 @@ export function AttachmentsSection({
 				initial=""
 				submitLabel={tFiles("dialogs.newFolder.create")}
 				pending={folderMutation.isPending}
-				onSubmit={(name) => folderMutation.mutate(name)}
+				onSubmit={(name) =>
+					newFolder && folderMutation.mutate({ name, dialog: newFolder })
+				}
 				onClose={() => setNewFolder(null)}
 			/>
 

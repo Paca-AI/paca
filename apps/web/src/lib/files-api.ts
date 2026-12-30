@@ -4,7 +4,12 @@ import {
 	queryOptions,
 } from "@tanstack/react-query";
 import { apiClient } from "./api-client";
-import type { SuccessEnvelope } from "./api-error";
+import {
+	ApiErrorCode,
+	getApiErrorCode,
+	type SuccessEnvelope,
+} from "./api-error";
+import { refreshAttachmentsForChanges } from "./attachment-api";
 import { mapPool } from "./concurrency";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -213,6 +218,31 @@ export async function trashNode(
 	await apiClient.instance.delete(`${filesBase(scope)}/nodes/${id}`, {
 		params: force ? { force: true } : undefined,
 	});
+}
+
+/**
+ * Trashes the items one by one. `withFiles` are the task folders refused because
+ * they still have files. Any other error ends it and is returned, not thrown, so
+ * the caller can still say what was trashed.
+ */
+export async function trashNodes(
+	items: readonly FileNode[],
+	force = false,
+): Promise<{ trashed: FileNode[]; withFiles: FileNode[]; error?: unknown }> {
+	const trashed: FileNode[] = [];
+	const withFiles: FileNode[] = [];
+	for (const n of items) {
+		try {
+			await trashNode(scopeOfNode(n), n.id, force);
+			trashed.push(n);
+		} catch (error) {
+			if (getApiErrorCode(error) !== ApiErrorCode.FileFolderNotEmpty) {
+				return { trashed, withFiles, error };
+			}
+			withFiles.push(n);
+		}
+	}
+	return { trashed, withFiles };
 }
 
 export async function restoreNode(
@@ -564,13 +594,16 @@ function invalidateForChanges(
 			return k[2] === "section" || k[2] === "path";
 		},
 	});
+	if (scope.projectId) {
+		refreshAttachmentsForChanges(qc, scope.projectId, payloads);
+	}
 }
 
 /**
  * Applies another user's file change to the cache. Only what the change can
  * touch is refetched: a listing of a folder the change names (or of the
  * scope's top level), a search (it can match anywhere), the Recent/Starred/
- * Trash sections, and breadcrumbs. Inactive queries are only marked stale, so
+ * Trash sections, breadcrumbs, and the attachments of the task it is in. Inactive queries are only marked stale, so
  * nothing is fetched for a folder nobody is looking at. Bursts are coalesced.
  */
 export function applyFileChange(

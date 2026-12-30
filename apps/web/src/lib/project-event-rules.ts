@@ -17,7 +17,6 @@ import {
 	conversationEventWindowKey,
 } from "@/lib/agent-api";
 import { invalidateAgentDirectory } from "@/lib/agent-directory";
-import { applyFileChangeToAttachments } from "@/lib/attachment-api";
 import {
 	applyEnvironmentStatus,
 	applySprintChange,
@@ -108,7 +107,6 @@ export const EVENT_RULES: EventRule[] = [
 				return true;
 			}
 			applyFileChange(ctx.queryClient, { projectId: ctx.projectId }, payload);
-			applyFileChangeToAttachments(ctx.queryClient, ctx.projectId, payload);
 			return true;
 		},
 	},

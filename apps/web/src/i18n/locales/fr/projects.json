@@ -2041,7 +2041,8 @@
 				"uploadFailed": "Échec du téléversement du fichier. Veuillez réessayer.",
 				"notFound": "Cette pièce jointe a déjà été supprimée.",
 				"deleteFailed": "Échec de la suppression de la pièce jointe. Veuillez réessayer.",
-				"folderFailed": "Échec de la création du dossier. Veuillez réessayer."
+				"folderFailed": "Échec de la création du dossier. Veuillez réessayer.",
+				"loadFailed": "Impossible de charger ces fichiers."
 			}
 		},
 		"addFieldDialog": {

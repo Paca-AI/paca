@@ -116,7 +116,8 @@
 			"title": "移動 {{name}}",
 			"titleMany": "移動 {{count}} 個項目",
 			"here": "移動至此",
-			"noFolders": "這裡沒有資料夾"
+			"noFolders": "這裡沒有資料夾",
+			"oneTask": "任務的檔案只能在該任務內移動。請每次只選擇一個任務中的項目。"
 		},
 		"deleteForever": {
 			"title": "要永久刪除嗎？",

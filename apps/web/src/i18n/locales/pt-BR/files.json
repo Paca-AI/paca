@@ -116,7 +116,8 @@
 			"title": "Mover {{name}}",
 			"titleMany": "Mover {{count}} itens",
 			"here": "Mover para cá",
-			"noFolders": "Não há pastas aqui"
+			"noFolders": "Não há pastas aqui",
+			"oneTask": "Os arquivos de uma tarefa só podem ser movidos dentro dessa tarefa. Selecione itens de uma tarefa por vez."
 		},
 		"deleteForever": {
 			"title": "Excluir permanentemente?",

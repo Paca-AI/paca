@@ -116,7 +116,8 @@
 			"title": "Di chuyển {{name}}",
 			"titleMany": "Di chuyển {{count}} mục",
 			"here": "Di chuyển vào đây",
-			"noFolders": "Không có thư mục nào ở đây"
+			"noFolders": "Không có thư mục nào ở đây",
+			"oneTask": "Tệp của một công việc chỉ có thể di chuyển trong công việc đó. Hãy chọn các mục của từng công việc một."
 		},
 		"deleteForever": {
 			"title": "Xóa vĩnh viễn?",

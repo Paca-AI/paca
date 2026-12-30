@@ -3,11 +3,13 @@ import { ChevronRight, Folder, FolderPlus, Upload } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
+import { Button } from "@/components/ui/button";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
 	type AttachmentFolder,
 	attachmentAsFileNode,
@@ -36,10 +38,15 @@ export interface AttachmentTree {
 export function AttachmentFiles({
 	tree: { projectId, taskId, canEdit, onDelete },
 	folderId,
+	showLoading = false,
 }: {
 	tree: AttachmentTree;
 	folderId: string | null;
+	/** Holds the place of files that are known to be there. */
+	showLoading?: boolean;
 }) {
+	const { t } = useTranslation("projects");
+	const { t: tCommon } = useTranslation("common");
 	const query = useInfiniteQuery({
 		...taskAttachmentsQueryOptions(projectId, taskId, folderId),
 		// The first upload gives the task its folder: keep the list meanwhile.
@@ -66,6 +73,25 @@ export function AttachmentFiles({
 					onPreview={(a) => setPreviewId(a.id)}
 				/>
 			))}
+			{query.isPending && showLoading && (
+				<Skeleton className="h-16 rounded-xl" />
+			)}
+			{query.isError && attachments.length === 0 && (
+				<p
+					role="alert"
+					className="flex items-center gap-2 py-1 text-xs text-muted-foreground"
+				>
+					{t("taskDetail.attachments.errors.loadFailed")}
+					<Button
+						type="button"
+						variant="outline"
+						size="xs"
+						onClick={() => void query.refetch()}
+					>
+						{tCommon("common.retry")}
+					</Button>
+				</p>
+			)}
 			{attachments.length > 0 && (
 				<LoadMoreSentinel
 					hasMore={!!query.hasNextPage}
@@ -113,15 +139,18 @@ export function AttachmentFolderRow({
 	const subfolders = tree.folders.filter((f) => f.parent_id === folder.id);
 	const isEmpty = subfolders.length === 0 && folder.file_count === 0;
 
+	// On the whole folder, open or not; the innermost folder takes the files.
 	const dropProps = tree.canEdit && {
 		onDragOver: (e: React.DragEvent) => {
 			if (!e.dataTransfer.types.includes("Files")) return;
 			e.preventDefault();
+			e.stopPropagation();
 			setIsDragOver(true);
 		},
 		onDragLeave: () => setIsDragOver(false),
 		onDrop: (e: React.DragEvent) => {
 			e.preventDefault();
+			e.stopPropagation();
 			setIsDragOver(false);
 			setOpen(true);
 			tree.onDropFiles(Array.from(e.dataTransfer.files), folder);
@@ -131,9 +160,8 @@ export function AttachmentFolderRow({
 		"flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground/90 hover:text-foreground hover:bg-muted/50 transition-all duration-150";
 
 	return (
-		<Collapsible open={open} onOpenChange={setOpen}>
+		<Collapsible open={open} onOpenChange={setOpen} {...dropProps}>
 			<div
-				{...dropProps}
 				className={cn(
 					"group/folder flex items-center gap-3.5 rounded-xl border px-4 py-3 transition-all duration-150",
 					isDragOver
@@ -194,11 +222,15 @@ export function AttachmentFolderRow({
 				)}
 			</div>
 			<CollapsibleContent>
-				<div className="ml-4 space-y-2 border-l border-border/50 pt-2 pl-4">
+				<div className="ml-2 space-y-2 border-border/50 border-l pt-2 pl-2 sm:ml-4 sm:pl-4">
 					{subfolders.map((f) => (
 						<AttachmentFolderRow key={f.id} tree={tree} folder={f} />
 					))}
-					<AttachmentFiles tree={tree} folderId={folder.id} />
+					<AttachmentFiles
+						tree={tree}
+						folderId={folder.id}
+						showLoading={folder.file_count > 0}
+					/>
 					{isEmpty && (
 						<p className="py-1 text-xs text-muted-foreground">
 							{t("taskDetail.attachments.folderEmpty")}

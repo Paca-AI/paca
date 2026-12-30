@@ -390,16 +390,21 @@ export const attachmentFoldersQueryOptions = (
 	});
 
 /**
- * Refreshes the open task a change in the project's files belongs to: its
- * folders can be made, renamed, moved and deleted there. Uploads and deletes of
- * its files arrive as `task.attachment.*` events of their own.
+ * Refreshes the open tasks that changes in the project's files belong to: a
+ * task's folders can be made, renamed, moved and deleted there. Uploads and
+ * deletes of its files arrive as `task.attachment.*` events of their own.
  */
-export function applyFileChangeToAttachments(
+export function refreshAttachmentsForChanges(
 	qc: QueryClient,
 	projectId: string,
-	payload: FileChangedPayload,
+	changes: readonly FileChangedPayload[],
 ): void {
-	const touched = new Set([...(payload.folder_ids ?? []), payload.node_id]);
+	const touched = new Set(
+		changes.flatMap((c) => [...(c.folder_ids ?? []), c.node_id]),
+	);
+	const madeFolder = changes.some(
+		(c) => c.kind === "folder" && c.change === "created",
+	);
 	const cached = qc.getQueriesData<AttachmentFolders>({
 		predicate: ({ queryKey: k }) =>
 			k[0] === "projects" &&
@@ -413,7 +418,7 @@ export function applyFileChangeToAttachments(
 		// A task without a folder cannot tell whether the new one is its own.
 		const isIts = data.root_id
 			? touched.has(data.root_id) || data.folders.some((f) => touched.has(f.id))
-			: payload.kind === "folder" && payload.change === "created";
+			: madeFolder;
 		if (isIts) {
 			void qc.invalidateQueries({
 				queryKey: taskAttachmentsKey(projectId, String(key[3])),

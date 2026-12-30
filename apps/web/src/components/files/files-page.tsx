@@ -106,7 +106,7 @@ import {
 	setNodeStarred,
 	takesItems,
 	taskFolderOn,
-	trashNode,
+	trashNodes,
 } from "@/lib/files-api";
 import { showErrorToast } from "@/lib/notify";
 import { projectQueryOptions } from "@/lib/project-api";
@@ -515,29 +515,11 @@ export function FilesPage({
 		onSettled: () => refresh(sectionScopes),
 	});
 	const trashM = useMutation({
-		mutationFn: async ({
-			items,
-			force,
-		}: {
-			items: FileNode[];
-			force?: boolean;
-		}) => {
-			const trashed: FileNode[] = [];
+		mutationFn: ({ items, force }: { items: FileNode[]; force?: boolean }) =>
+			trashNodes(items, force),
+		onSuccess: ({ trashed: items, withFiles, error }) => {
+			if (error) fail(error);
 			// Folders of a task that still have files: ask before those go too.
-			const withFiles: FileNode[] = [];
-			for (const n of items) {
-				try {
-					await trashNode(scopeOfNode(n), n.id, force);
-					trashed.push(n);
-				} catch (error) {
-					if (getApiErrorCode(error) !== ApiErrorCode.FileFolderNotEmpty)
-						throw error;
-					withFiles.push(n);
-				}
-			}
-			return { trashed, withFiles };
-		},
-		onSuccess: ({ trashed: items, withFiles }) => {
 			setDialog(
 				withFiles.length > 0 ? { kind: "forceTrash", nodes: withFiles } : null,
 			);
@@ -646,7 +628,7 @@ export function FilesPage({
 	 * good. Every path to "trash" goes through here, so the Delete key, the
 	 * selection bar and the menus submit the same set.
 	 */
-	const trashNodes = (items: FileNode[]) => {
+	const requestTrash = (items: FileNode[]) => {
 		const deletable = items.filter((n) => !n.system && canWriteNode(n));
 		if (deletable.length === 0) return;
 		if (deletable.some(deletesForGood))
@@ -661,7 +643,7 @@ export function FilesPage({
 		rename: (n) => setDialog({ kind: "rename", node: n }),
 		move: (n) => setDialog({ kind: "move", nodes: targetsFor(n) }),
 		details: (n) => setDetailsNode(n),
-		trash: (n) => trashNodes(targetsFor(n)),
+		trash: (n) => requestTrash(targetsFor(n)),
 		restore: (n) => restoreM.mutate(targetsFor(n)),
 		deleteForever: (n) =>
 			setDialog({ kind: "deleteForever", nodes: targetsFor(n) }),
@@ -764,7 +746,7 @@ export function FilesPage({
 			picked.length > 0 &&
 			!inTrash
 		) {
-			trashNodes(picked);
+			requestTrash(picked);
 		}
 	};
 
@@ -1063,7 +1045,7 @@ export function FilesPage({
 										<Button
 											size="sm"
 											variant="outline"
-											onClick={() => trashNodes(picked)}
+											onClick={() => requestTrash(picked)}
 										>
 											<Trash2 className="size-4" />
 											{t("actions.trash")}

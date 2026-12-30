@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, FolderInput } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -148,18 +148,20 @@ export function MoveDialog({
 		if (open) setFolderId(startFolderId);
 	}, [open, startFolderId]);
 
-	const startPath = useQuery({
-		...fileNodePathQueryOptions(scope, startFolderId ?? ""),
-		enabled: open && !!startFolderId,
+	// Where the items are now: more than one place when they come from a search.
+	const parentIds = [...new Set(nodes.map((n) => n.parent_id ?? null))];
+	const parentPaths = useQueries({
+		queries: parentIds.map((id) => ({
+			...fileNodePathQueryOptions(scope, id ?? ""),
+			enabled: open && !!id,
+		})),
 	});
-	const taskFolder = taskFolderOn(startPath.data);
-	const topId = taskFolder?.id ?? null;
-	const hereId = folderId ?? topId;
-	const children = useFolderChildren(
-		scope,
-		hereId,
-		open && !startPath.isLoading,
-	);
+	const locating = parentPaths.some((q) => q.isLoading);
+	const taskFolders = parentPaths.map((q) => taskFolderOn(q.data));
+	const taskFolder = taskFolders[0];
+	const mixed = taskFolders.some((f) => f?.id !== taskFolder?.id);
+	const hereId = folderId ?? taskFolder?.id ?? null;
+	const children = useFolderChildren(scope, hereId, open && !locating);
 	const path = useQuery({
 		...fileNodePathQueryOptions(scope, hereId ?? ""),
 		enabled: open && !!hereId,
@@ -216,10 +218,14 @@ export function MoveDialog({
 					))}
 				</nav>
 				<ScrollArea className="h-64 rounded-md border">
-					{startPath.isLoading || children.isLoading ? (
+					{locating || children.isLoading ? (
 						<div className="flex h-full items-center justify-center p-8">
 							<Spinner />
 						</div>
+					) : mixed ? (
+						<p className="p-6 text-center text-sm text-muted-foreground">
+							{t("dialogs.move.oneTask")}
+						</p>
 					) : folders.length === 0 ? (
 						<p className="p-6 text-center text-sm text-muted-foreground">
 							{t("dialogs.move.noFolders")}
@@ -246,7 +252,7 @@ export function MoveDialog({
 						{t("dialogs.cancel")}
 					</Button>
 					<Button
-						disabled={!!blocked || unchanged || pending || startPath.isLoading}
+						disabled={!!blocked || unchanged || pending || locating || mixed}
 						onClick={() => onMove(hereId)}
 					>
 						{pending ? (

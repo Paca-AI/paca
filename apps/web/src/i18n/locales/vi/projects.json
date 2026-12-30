@@ -2039,7 +2039,8 @@
 				"uploadFailed": "Không thể tải lên tệp. Vui lòng thử lại.",
 				"notFound": "Tệp đính kèm này đã bị xóa.",
 				"deleteFailed": "Không thể xóa tệp đính kèm. Vui lòng thử lại.",
-				"folderFailed": "Không thể tạo thư mục. Vui lòng thử lại."
+				"folderFailed": "Không thể tạo thư mục. Vui lòng thử lại.",
+				"loadFailed": "Không thể tải các tệp này."
 			}
 		},
 		"addFieldDialog": {

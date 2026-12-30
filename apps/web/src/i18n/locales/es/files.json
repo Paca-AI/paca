@@ -116,7 +116,8 @@
 			"title": "Mover {{name}}",
 			"titleMany": "Mover {{count}} elementos",
 			"here": "Mover aquí",
-			"noFolders": "No hay carpetas aquí"
+			"noFolders": "No hay carpetas aquí",
+			"oneTask": "Los archivos de una tarea solo se pueden mover dentro de esa tarea. Selecciona elementos de una sola tarea a la vez."
 		},
 		"deleteForever": {
 			"title": "¿Eliminar definitivamente?",

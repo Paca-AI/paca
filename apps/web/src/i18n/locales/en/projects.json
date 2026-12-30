@@ -2040,7 +2040,8 @@
 				"uploadFailed": "Failed to upload the file. Please try again.",
 				"notFound": "This attachment was already deleted.",
 				"deleteFailed": "Failed to delete the attachment. Please try again.",
-				"folderFailed": "Failed to create the folder. Please try again."
+				"folderFailed": "Failed to create the folder. Please try again.",
+				"loadFailed": "Couldn't load these files."
 			}
 		},
 		"addFieldDialog": {

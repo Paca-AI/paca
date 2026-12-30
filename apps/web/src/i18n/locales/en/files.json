@@ -116,7 +116,8 @@
 			"title": "Move {{name}}",
 			"titleMany": "Move {{count}} items",
 			"here": "Move here",
-			"noFolders": "No folders here"
+			"noFolders": "No folders here",
+			"oneTask": "The files of a task can only be moved inside that task. Select items of one task at a time."
 		},
 		"deleteForever": {
 			"title": "Delete forever?",

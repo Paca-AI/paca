@@ -2040,7 +2040,8 @@
 				"uploadFailed": "Nem sikerült feltölteni a fájlt. Próbálja újra.",
 				"notFound": "Ezt a mellékletet már törölték.",
 				"deleteFailed": "Nem sikerült törölni a mellékletet. Próbálja újra.",
-				"folderFailed": "Nem sikerült létrehozni a mappát. Próbálja újra."
+				"folderFailed": "Nem sikerült létrehozni a mappát. Próbálja újra.",
+				"loadFailed": "Nem sikerült betölteni ezeket a fájlokat."
 			}
 		},
 		"addFieldDialog": {

@@ -116,7 +116,8 @@
 			"title": "移动 {{name}}",
 			"titleMany": "移动 {{count}} 个项目",
 			"here": "移动到此处",
-			"noFolders": "此处没有文件夹"
+			"noFolders": "此处没有文件夹",
+			"oneTask": "任务的文件只能在该任务内移动。请每次只选择一个任务中的项目。"
 		},
 		"deleteForever": {
 			"title": "永久删除？",

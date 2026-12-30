@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { apiClient } from "./api-client";
 import {
 	applyFileChange,
 	deletesForGood,
@@ -11,6 +12,7 @@ import {
 	GENERAL_SCOPE,
 	takesItems,
 	taskFolderOn,
+	trashNodes,
 } from "./files-api";
 
 describe("filesBase", () => {
@@ -172,5 +174,50 @@ describe("applyFileChange", () => {
 			vi.advanceTimersByTime(300);
 			expect(stale()).toContain("b");
 		});
+	});
+});
+
+describe("trashNodes", () => {
+	const node = (id: string) => ({ id, project_id: "p" }) as FileNode;
+	const refused = (code: string) => ({
+		isAxiosError: true,
+		response: { status: 409, data: { success: false, error_code: code } },
+	});
+	const serve = (answers: Record<string, unknown>) =>
+		vi
+			.spyOn(apiClient.instance, "delete")
+			.mockImplementation(async (url: string) => {
+				const answer = answers[url.split("/").at(-1) as string];
+				if (answer) throw answer;
+				return { data: null };
+			});
+	const ids = (nodes: FileNode[]) => nodes.map((n) => n.id);
+
+	it("goes on after a folder that has files and names it", async () => {
+		serve({ b: refused("FILE_FOLDER_NOT_EMPTY") });
+		const r = await trashNodes(["a", "b", "c"].map(node));
+		expect([ids(r.trashed), ids(r.withFiles)]).toEqual([["a", "c"], ["b"]]);
+		expect(r.error).toBeUndefined();
+	});
+
+	it("stops at any other error and still says what it did", async () => {
+		const locked = refused("FILE_NODE_LOCKED");
+		const del = serve({ b: refused("FILE_FOLDER_NOT_EMPTY"), c: locked });
+		del.mockClear();
+		const r = await trashNodes(["a", "b", "c", "d"].map(node));
+		expect([ids(r.trashed), ids(r.withFiles)]).toEqual([["a"], ["b"]]);
+		expect(r.error).toBe(locked);
+		expect(del).toHaveBeenCalledTimes(3);
+	});
+
+	it("asks for force only when told to", async () => {
+		const del = serve({});
+		del.mockClear();
+		await trashNodes([node("a")]);
+		await trashNodes([node("a")], true);
+		expect(del.mock.calls.map(([, config]) => config?.params)).toEqual([
+			undefined,
+			{ force: true },
+		]);
 	});
 });

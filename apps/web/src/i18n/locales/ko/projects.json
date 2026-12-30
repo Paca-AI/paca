@@ -2039,7 +2039,8 @@
 				"uploadFailed": "파일 업로드에 실패했습니다. 다시 시도해 주세요.",
 				"notFound": "이 첨부 파일은 이미 삭제되었습니다.",
 				"deleteFailed": "첨부 파일 삭제에 실패했습니다. 다시 시도해 주세요.",
-				"folderFailed": "폴더를 만들지 못했습니다. 다시 시도해 주세요."
+				"folderFailed": "폴더를 만들지 못했습니다. 다시 시도해 주세요.",
+				"loadFailed": "이 파일들을 불러오지 못했습니다."
 			}
 		},
 		"addFieldDialog": {

@@ -181,6 +181,44 @@ describe("AttachmentsSection folders", () => {
 		);
 	});
 
+	it("takes files dropped anywhere in an open folder, the innermost one first", async () => {
+		serve({ root_id: "root", folders: FOLDERS }, {});
+		post.mockRejectedValue(new Error("stop after the first call"));
+		show();
+		await userEvent.click(await folderRow("Designs"));
+		await userEvent.click(await folderRow("Old"));
+
+		const target = await screen.findByText("This folder is empty.");
+		const dataTransfer = {
+			types: ["Files"],
+			files: [new File(["x"], "c.txt")],
+		};
+		// false: the page handled it, so the browser does not open the file.
+		expect(fireEvent.dragOver(target, { dataTransfer })).toBe(false);
+		expect(fireEvent.drop(target, { dataTransfer })).toBe(false);
+		await waitFor(() => expect(post).toHaveBeenCalled());
+		expect(post.mock.calls.map((c) => c[1].folder_id)).toEqual(["old"]);
+	});
+
+	it("says when a folder's files cannot be loaded, and tries again", async () => {
+		serve({ root_id: "root", folders: FOLDERS }, { designs: ["logo"] });
+		const answer = get.getMockImplementation() as (...a: unknown[]) => unknown;
+		get.mockImplementation(async (url, config) => {
+			if (config?.params?.folder_id === "designs") throw new Error("down");
+			return answer(url, config);
+		});
+		show();
+		await userEvent.click(await folderRow("Designs"));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Couldn't load these files.",
+		);
+		get.mockImplementation(answer);
+		await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+		expect(await screen.findByText("logo.txt")).toBeInTheDocument();
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+	});
+
 	it("offers no changes to someone who may only read", async () => {
 		serve({ root_id: "root", folders: FOLDERS }, { designs: ["logo"] });
 		show(false);

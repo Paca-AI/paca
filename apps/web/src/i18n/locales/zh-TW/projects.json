@@ -2040,7 +2040,8 @@
 				"uploadFailed": "檔案上傳失敗，請再試一次。",
 				"notFound": "此附件已被刪除。",
 				"deleteFailed": "刪除附件失敗，請再試一次。",
-				"folderFailed": "資料夾建立失敗，請再試一次。"
+				"folderFailed": "資料夾建立失敗，請再試一次。",
+				"loadFailed": "無法載入這些檔案。"
 			}
 		},
 		"addFieldDialog": {

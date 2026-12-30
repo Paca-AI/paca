@@ -2039,7 +2039,8 @@
 				"uploadFailed": "文件上传失败，请重试。",
 				"notFound": "该附件已被删除。",
 				"deleteFailed": "删除附件失败，请重试。",
-				"folderFailed": "文件夹创建失败，请重试。"
+				"folderFailed": "文件夹创建失败，请重试。",
+				"loadFailed": "无法加载这些文件。"
 			}
 		},
 		"addFieldDialog": {

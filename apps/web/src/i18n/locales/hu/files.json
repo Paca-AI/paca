@@ -116,7 +116,8 @@
 			"title": "Áthelyezés: {{name}}",
 			"titleMany": "{{count}} elem áthelyezése",
 			"here": "Áthelyezés ide",
-			"noFolders": "Itt nincs mappa"
+			"noFolders": "Itt nincs mappa",
+			"oneTask": "Egy feladat fájljai csak az adott feladaton belül helyezhetők át. Egyszerre csak egy feladat elemeit jelölje ki."
 		},
 		"deleteForever": {
 			"title": "Véglegesen törli?",
