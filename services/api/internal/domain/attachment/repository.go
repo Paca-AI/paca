@@ -36,7 +36,8 @@ type TaskAttachmentRepository interface {
 	// and is not in the trash.
 	TaskHasFolder(ctx context.Context, taskID, folderID uuid.UUID) (bool, error)
 	// MoveFileToTaskFolder attaches an existing file to the task by moving it into
-	// the task's folder. Returns ErrFileNotFound for an unknown file or task.
+	// the task's folder. Returns ErrFileNotFound for an unknown file or task, and
+	// for a file that is on a task already.
 	MoveFileToTaskFolder(ctx context.Context, taskID, fileID uuid.UUID) error
 	// DeleteTaskAttachment trashes the file; an annotation's screenshot goes back
 	// to the project's screenshot folder instead. Returns ErrAttachmentNotFound

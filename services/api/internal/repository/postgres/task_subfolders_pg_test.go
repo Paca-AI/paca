@@ -526,6 +526,24 @@ func TestFolders_WritesLookAgainOnceTheyHaveTheLock(t *testing.T) {
 }
 
 // Older versions could leave two folders inside each other. Deleting them ends.
+// A screenshot joins and leaves a task without the folder lock.
+func TestMove_SeesThatAScreenshotJustLeftItsTask(t *testing.T) {
+	f := newTaskFilesFx(t)
+	sub := f.mkdir("Sub", &f.folder)
+	shot := addUploadedFile(t, f.db, "annotations/"+uuid.NewString()+"/s.png", "s.png", "image/png")
+	if err := f.attachments.MoveFileToTaskFolder(t.Context(), f.task, shot); err != nil {
+		t.Fatal(err)
+	}
+	node := f.node(shot)
+
+	err := f.during(false, func() error { return f.files.Move(context.Background(), node, &sub, nil) },
+		`UPDATE files SET folder_id = file_ensure_system_folder($2, 'annotations', 'Annotation screenshots') WHERE id = $1`, shot, f.project)
+	if !errors.Is(err, filedom.ErrMoveAcrossTask) {
+		t.Fatalf("move = %v, want ErrMoveAcrossTask", err)
+	}
+	f.wantAttached("the screenshot that was taken off", f.task)
+}
+
 func TestFolders_ALoopCanBeDeleted(t *testing.T) {
 	f := newTaskFilesFx(t)
 	a := f.mkdir("A", nil)

@@ -52,8 +52,8 @@ ALTER TABLE files ADD COLUMN project_id UUID REFERENCES projects ON DELETE CASCA
   - `POST` on the same path with `{name, parent_id?}` makes a folder (`201`, one entry of that list), in the task's folder when there is no `parent_id`. The rules for names are those of Files, and open Files pages follow it like a folder made there.
   - `GET .../tasks/{taskId}/attachments?folder_id=` lists only the files directly in that folder, and `total_count` counts those.
   - A `parent_id` or `folder_id` outside the task's folder answers `404 FILE_NODE_NOT_FOUND`.
-- An annotation's screenshot in a folder that is trashed is not trashed with it: it goes back to `Annotation screenshots`, for the reason below.
-- Making a task from an annotation moves the annotation's screenshot into the task's folder. The annotation finds its screenshot by file id, so it keeps it.
+- An annotation's screenshot in a folder that is trashed is not trashed with it: it goes back to `Annotation screenshots`, for the reason below. Restoring the folder does not bring it back to the task.
+- Making a task from an annotation moves the annotation's screenshot into the task's folder. The annotation finds its screenshot by file id, so it keeps it. A screenshot that is on a task already stays there, so a second task made from an annotation with the same screenshot does not get it.
 - Deleting an attachment from its task trashes the file. A screenshot goes back to `Annotation screenshots` instead, because its annotation still uses it.
 - Whatever way a file joins or leaves a task, the task's activity log gets a `task.attachment.added` or `task.attachment.removed` entry with the person who did it: an upload or delete on the task; an upload, delete or restore in the Files area, one entry for each file when it is a folder; and a screenshot that comes along when a task is made from an annotation. A move between the task's folders records nothing.
 - **Locked files**: files inside the other default folders can be previewed, downloaded and starred but not renamed or moved.

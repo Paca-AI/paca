@@ -109,8 +109,9 @@ func sameResolution(a, b docdom.DocPathResolution) bool {
 func (r *DocumentRepository) WriteDocumentAtPath(ctx context.Context, w docdom.DocPathWrite) (*docdom.DocPathWriteResult, error) {
 	var result *docdom.DocPathWriteResult
 	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
-		// The change counter first, then the folder lock, then rows: the
-		// order every document and folder write takes them in (lockDocSeq).
+		// The change counter first, then the folder lock, then rows: the order
+		// every document write takes them in (lockDocSeq). A write to folders
+		// takes the lock of Files before these (lockDocFolders).
 		if err := lockDocSeq(ctx, tx, w.ProjectID.String()); err != nil {
 			return err
 		}

@@ -452,6 +452,13 @@ func (r *FileRepository) Move(ctx context.Context, n *filedom.Node, parentID *uu
 				return filedom.ErrMoveIntoSelf
 			}
 		}
+		// A screenshot joins and leaves a task without the lock above, so wait for
+		// that before looking where the file is.
+		if !n.IsFolder() {
+			if _, err := tx.ExecContext(ctx, `SELECT 1 FROM files WHERE id = $1 FOR UPDATE`, n.ID); err != nil {
+				return err
+			}
+		}
 		// A task's attachments are what was uploaded to it: nothing else joins its
 		// folder, and nothing leaves it.
 		from, err := taskFolder(ctx, tx, n.ProjectID, n.ID)

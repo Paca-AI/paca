@@ -230,13 +230,16 @@ func (r *AttachmentRepository) TaskHasFolder(ctx context.Context, taskID, folder
 }
 
 // MoveFileToTaskFolder attaches an existing file to the task by moving it into
-// the task's folder, which is created if the task has none yet.
+// the task's folder, which is created if the task has none yet. It takes a
+// screenshot that is on no task: one that a task has stays there, also when
+// another annotation uses it, and is ErrFileNotFound.
 func (r *AttachmentRepository) MoveFileToTaskFolder(ctx context.Context, taskID, fileID uuid.UUID) error {
 	result, err := r.db.ExecContext(ctx, `
 		UPDATE files f
 		   SET folder_id = file_ensure_task_folder(t.id), project_id = t.project_id, updated_at = NOW()
 		  FROM tasks t
-		 WHERE t.id = $1 AND f.id = $2`, taskID.String(), fileID.String())
+		 WHERE t.id = $1 AND f.id = $2
+		   AND (f.folder_id IS NULL OR EXISTS (SELECT 1 FROM file_folders d WHERE d.id = f.folder_id AND d.system_key = 'annotations'))`, taskID.String(), fileID.String())
 	if err != nil {
 		return fmt.Errorf("attachment repo: move file to task folder: %w", err)
 	}

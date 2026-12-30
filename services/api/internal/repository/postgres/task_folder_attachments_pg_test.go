@@ -72,17 +72,18 @@ func TestTaskAttachments_AreTheFilesOfTheTaskFolder(t *testing.T) {
 	// A screenshot moves into the folder of the task made from its annotation.
 	shot := addUploadedFile(t, db, "annotations/"+uuid.NewString()+"/s.png", "s.png", "image/png")
 	at(shot, 4)
-	// The other task has no folder yet, so the move creates it. The last move wins.
-	for _, id := range []uuid.UUID{other, task} {
-		if err := repo.MoveFileToTaskFolder(t.Context(), id, shot); err != nil {
-			t.Fatal(err)
-		}
-		if got := attachmentIDs(t, repo, id); !slices.Contains(got, shot) {
-			t.Fatalf("attachments of %s = %v, want the screenshot %s", id, got, shot)
-		}
+	if err := repo.MoveFileToTaskFolder(t.Context(), task, shot); err != nil {
+		t.Fatal(err)
+	}
+	if got := attachmentIDs(t, repo, task); !slices.Contains(got, shot) {
+		t.Fatalf("attachments = %v, want the screenshot %s", got, shot)
+	}
+	// Another annotation can use the same screenshot. It stays on the first task.
+	if err := repo.MoveFileToTaskFolder(t.Context(), other, shot); !errors.Is(err, attachmentdom.ErrFileNotFound) {
+		t.Fatalf("move a file that is on a task: err = %v, want ErrFileNotFound", err)
 	}
 	if got := attachmentIDs(t, repo, other); len(got) != 0 {
-		t.Fatalf("attachments of the task the screenshot left = %v, want none", got)
+		t.Fatalf("attachments of the other task = %v, want none", got)
 	}
 	if err := repo.MoveFileToTaskFolder(t.Context(), task, uuid.New()); !errors.Is(err, attachmentdom.ErrFileNotFound) {
 		t.Fatalf("move an unknown file: err = %v, want ErrFileNotFound", err)
