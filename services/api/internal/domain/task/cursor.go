@@ -98,8 +98,23 @@ func DecodeTaskCursor(s string) (*TaskCursor, error) {
 	if err := json.Unmarshal(b, &c); err != nil {
 		return nil, ErrInvalidCursor
 	}
-	if c.CreatedAt.IsZero() || uuid.Validate(c.ID) != nil {
+	// The encoder writes a hyphenated UUID. Validate also accepts UUID URNs,
+	// which PostgreSQL cannot use in the keyset comparison.
+	if c.CreatedAt.IsZero() || len(c.ID) != 36 || uuid.Validate(c.ID) != nil {
 		return nil, ErrInvalidCursor
+	}
+	if c.SortTimeVal != nil {
+		// Custom fields can also contain RFC3339 timestamps. Compare the
+		// calendar day as stored, just like customFieldDateExpr in the query.
+		day, err := time.Parse(time.DateOnly, *c.SortTimeVal)
+		if err != nil {
+			day, err = time.Parse(time.RFC3339, *c.SortTimeVal)
+		}
+		if err != nil || day.Year() == 0 {
+			return nil, ErrInvalidCursor
+		}
+		value := day.Format(time.DateOnly)
+		c.SortTimeVal = &value
 	}
 	// These two sorts always have a value. Other sorts allow NULL, and
 	// cursors predating sort support have no sort key at all.
