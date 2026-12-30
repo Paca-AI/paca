@@ -2260,20 +2260,29 @@ func (r *TaskRepository) BulkMoveSprintTasks(ctx context.Context, projectID, sou
 		); err != nil {
 			return err
 		}
-		for i := range recs {
-			t, err := toTaskEntity(&recs[i])
-			if err != nil {
-				return err
-			}
-			moved = append(moved, t)
-		}
-		// Outside tx, as in UpdateTaskAtomic: the row locks keep it stable.
-		return r.attachAssigneeIDs(ctx, moved)
+		var err error
+		moved, err = r.toMovedTasks(ctx, recs)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("task repo: bulk move sprint tasks: %w", err)
 	}
 	return moved, nil
+}
+
+// toMovedTasks turns the rows that a transaction just took out of a sprint into
+// tasks with their assignees. It reads those outside the transaction, as
+// UpdateTaskAtomic does: the row locks keep them stable.
+func (r *TaskRepository) toMovedTasks(ctx context.Context, recs []taskRecord) ([]*taskdom.Task, error) {
+	tasks := make([]*taskdom.Task, 0, len(recs))
+	for i := range recs {
+		t, err := toTaskEntity(&recs[i])
+		if err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, t)
+	}
+	return tasks, r.attachAssigneeIDs(ctx, tasks)
 }
 
 // --- Entity converters ------------------------------------------------------

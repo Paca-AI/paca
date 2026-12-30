@@ -51,7 +51,7 @@ func (f *fakeSprintSvcH) CreateSprint(_ context.Context, in sprintdom.CreateSpri
 func (f *fakeSprintSvcH) UpdateSprint(_ context.Context, _, _ uuid.UUID, _ sprintdom.UpdateSprintInput) (*sprintdom.Sprint, error) {
 	return nil, sprintdom.ErrSprintNotFound
 }
-func (f *fakeSprintSvcH) DeleteSprint(_ context.Context, _, _ uuid.UUID) error {
+func (f *fakeSprintSvcH) DeleteSprint(_ context.Context, _, _ uuid.UUID, _ *uuid.UUID) error {
 	return nil
 }
 func (f *fakeSprintSvcH) CompleteSprint(_ context.Context, _, id uuid.UUID, _ sprintdom.CompleteSprintInput) (*sprintdom.Sprint, error) {

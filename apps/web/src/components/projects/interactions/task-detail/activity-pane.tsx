@@ -21,13 +21,7 @@ import {
 	taskTypesQueryOptions,
 } from "@/lib/project-api";
 import { useSprintDirectory } from "@/lib/sprint-directory";
-import { describeTaskChange } from "./activity-item";
-
-type FieldChange = {
-	field: string;
-	old?: unknown;
-	new?: unknown;
-};
+import { describeTaskChange, type FieldChange } from "./activity-item";
 
 interface TaskActivityPaneProps {
 	projectId: string;
@@ -279,7 +273,10 @@ export function TaskActivityPane({
 		const c = entry.content as Record<string, unknown> | null;
 		const changes = c?.changes as Array<Record<string, unknown>> | undefined;
 		if (!changes?.length) return false;
-		return changes.some((ch) => typeof ch.field === "string" && "old" in ch);
+		// An old value with a name of its own was deleted: nothing to go back to.
+		return changes.some(
+			(ch) => typeof ch.field === "string" && "old" in ch && !ch.old_name,
+		);
 	}, []);
 
 	return (

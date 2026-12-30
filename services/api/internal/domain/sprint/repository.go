@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+
+	taskdom "github.com/Paca-AI/api/internal/domain/task"
 )
 
 // SprintRepository defines persistence operations for sprints.
@@ -23,7 +25,10 @@ type SprintRepository interface {
 	// concurrent updates can't revert each other. decide's error aborts the
 	// write and is returned as is. Returns ErrSprintNotFound if id is missing.
 	UpdateSprintAtomic(ctx context.Context, id uuid.UUID, decide func(current *Sprint) error) (*Sprint, error)
-	DeleteSprint(ctx context.Context, id uuid.UUID) error
+	// DeleteSprint deletes the sprint and returns the tasks that were in it, as
+	// they are now and without the deleted ones. Returns ErrSprintNotFound if id
+	// is missing.
+	DeleteSprint(ctx context.Context, id uuid.UUID) ([]*taskdom.Task, error)
 }
 
 // ViewRepository defines persistence operations for sprint views and manual

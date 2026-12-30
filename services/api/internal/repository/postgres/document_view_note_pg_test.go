@@ -228,7 +228,7 @@ func TestNotes_DeletedWithTheirSprint(t *testing.T) {
 	pgExec(t, f.db, `INSERT INTO sprints (id, project_id, name) VALUES ($1,$2,'S1')`, sprint, f.p)
 	note := newNote(t, repo, f.p, noteView(t, f, f.p, &sprint), "Sprint goals")
 
-	if err := NewSprintRepository(f.db).DeleteSprint(ctx, sprint); err != nil {
+	if _, err := NewSprintRepository(f.db).DeleteSprint(ctx, sprint); err != nil {
 		t.Fatalf("delete sprint: %v", err)
 	}
 	var deleted bool

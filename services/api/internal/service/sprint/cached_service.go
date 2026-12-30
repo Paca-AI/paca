@@ -110,8 +110,8 @@ func (c *CachedSprintService) UpdateSprint(ctx context.Context, projectID, id uu
 }
 
 // DeleteSprint delegates to the underlying service and invalidates the cached sprint.
-func (c *CachedSprintService) DeleteSprint(ctx context.Context, projectID, id uuid.UUID) error {
-	if err := c.svc.DeleteSprint(ctx, projectID, id); err != nil {
+func (c *CachedSprintService) DeleteSprint(ctx context.Context, projectID, id uuid.UUID, actorID *uuid.UUID) error {
+	if err := c.svc.DeleteSprint(ctx, projectID, id, actorID); err != nil {
 		return err
 	}
 	if err := c.st.Delete(ctx, sprintItemKey(id)); err != nil {

@@ -130,6 +130,36 @@ func TestE2ESprintComplete_RecordsTheMoveOfEachTask(t *testing.T) {
 	}
 }
 
+// Deleting a sprint takes all its tasks out of it, and each says so. The entry
+// holds the sprint's name, which cannot be looked up any more.
+func TestE2ESprintDelete_RecordsItInEachTask(t *testing.T) {
+	t.Parallel()
+	f := newBulkFx(t, "sprint-delete-history")
+	sprint := createSprintViaAPI(t, f.env, f.client, f.token, f.projID, "Sprint 7")
+	open := f.task("open", map[string]any{"sprint_id": sprint})
+	done := f.task("done", map[string]any{"sprint_id": sprint, "status_id": f.done})
+	backlog := f.task("backlog", nil)
+
+	f.ok(http.MethodDelete, "/sprints/"+sprint, nil)
+	want := [][4]string{{sprint, "", string(events.OriginUser), f.ownerID}}
+	for name, id := range map[string]string{"open": open, "done": done} {
+		task := f.get(id)
+		if task["sprint_id"] != nil {
+			t.Errorf("%s task: sprint %v, want none", name, task["sprint_id"])
+		}
+		delete(task, "description") // left out of a change on purpose
+		if got := loggedTask(t, f.env, f.projID, id); !reflect.DeepEqual(got, task) {
+			t.Errorf("%s task: clients got %v, want %v", name, got, task)
+		}
+		if got := sprintMoves(t, f.env, id); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s task: moves %v, want %v", name, got, want)
+		}
+	}
+	if got := sprintMoves(t, f.env, backlog); len(got) != 0 {
+		t.Errorf("backlog task: moves %v, want none", got)
+	}
+}
+
 func TestE2EAutomationNew_CompletingASprintStartsSprintChangedAutomations(t *testing.T) {
 	t.Parallel()
 	p := nnNewProject(t, "nn-sprint-complete")

@@ -212,7 +212,11 @@ func (h *SprintHandler) DeleteSprint(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
-	if err := h.svc.DeleteSprint(r.Context(), projectID, sprintID); err != nil {
+	var actor *uuid.UUID
+	if actorID, ok := middleware.ActorIDFromContext(r.Context()); ok {
+		actor = &actorID
+	}
+	if err := h.svc.DeleteSprint(r.Context(), projectID, sprintID, actor); err != nil {
 		presenter.Error(w, r, err)
 		return
 	}

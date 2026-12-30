@@ -17,10 +17,12 @@ export type ActivityNameMaps = {
 	sprints: (id: string) => string | undefined;
 };
 
-type FieldChange = {
+export type FieldChange = {
 	field: string;
 	old?: unknown;
 	new?: unknown;
+	/** What `old` was called, when it was deleted and has no name any more. */
+	old_name?: string;
 };
 
 function label(value: unknown, t: TFunction<"projects">): string {
@@ -96,7 +98,7 @@ export function describeTaskChange(
 			return t("taskDetail.activity.removedReporter", { oldName });
 		}
 		case "sprint": {
-			const oldSprint = resolveSprint(change.old);
+			const oldSprint = change.old_name || resolveSprint(change.old);
 			const newSprint = resolveSprint(change.new);
 			if (hasOld && hasNew)
 				return t("taskDetail.activity.movedSprint", {

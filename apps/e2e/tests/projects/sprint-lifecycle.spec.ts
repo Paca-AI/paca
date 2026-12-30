@@ -948,6 +948,12 @@ test.describe("Sprint lifecycle state constraints", () => {
 		expect(
 			(await getTask(request, projectId, taskId)).sprint_id ?? null,
 		).toBeNull();
+
+		await openTaskActivity(page, projectId, taskId);
+		await expect(
+			page.getByText(/removed from sprint.*E2E_SPRINT_DELETE_DRAFT/i),
+		).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByRole("button", { name: "Revert" })).toHaveCount(0);
 	});
 
 	test("Cancelling the delete confirmation keeps the sprint", async ({

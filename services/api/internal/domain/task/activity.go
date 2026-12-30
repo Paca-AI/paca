@@ -91,6 +91,9 @@ type FieldChange struct {
 	Field string `json:"field"`
 	Old   any    `json:"old"`
 	New   any    `json:"new"`
+	// OldName is the name of what Old is the id of. It is set where readers
+	// cannot look it up any more because Old was deleted.
+	OldName string `json:"old_name,omitempty"`
 }
 
 // Origin identifies what caused an activity, independently of the actor.
