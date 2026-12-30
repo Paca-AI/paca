@@ -60,15 +60,17 @@ describe("config bundle tool routing", () => {
 		// Only the config bundle client is read for this tool call.
 		const clients = { configBundleClient } as unknown as ToolClients;
 
-		await expect(
-			handleToolCall(
-				makeRequest("preview_config_bundle", {
-					projectId: "p1",
-					bundle: "{}",
-					roleIds: ["r1"],
-				}),
-				clients,
-			),
-		).rejects.toThrow("bundle is not valid");
+		const result = await handleToolCall(
+			makeRequest("preview_config_bundle", {
+				projectId: "p1",
+				bundle: "{}",
+				roleIds: ["r1"],
+			}),
+			clients,
+		);
+		expect(result).toMatchObject({
+			isError: true,
+			content: [{ type: "text", text: expect.stringContaining("bundle is not valid") }],
+		});
 	});
 });
