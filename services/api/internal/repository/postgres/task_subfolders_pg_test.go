@@ -11,6 +11,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	docdom "github.com/Paca-AI/api/internal/domain/doc"
 	filedom "github.com/Paca-AI/api/internal/domain/file"
 )
 
@@ -473,4 +474,68 @@ func TestFolders_ALoopCanBeDeleted(t *testing.T) {
 	if _, err := f.files.GetNode(ctx, b, uuid.Nil); !errors.Is(err, filedom.ErrNodeNotFound) {
 		t.Fatalf("B after the purge = %v, want it gone", err)
 	}
+}
+
+// The docs API writes the same folders as Files, so its writes wait for those of
+// Files as well.
+func TestFolders_DocumentationWritesWaitForFiles(t *testing.T) {
+	f := newTaskFilesFx(t)
+	docs, ctx := NewDocumentRepository(f.db), context.Background()
+	guide := func(name string, parent *uuid.UUID) *docdom.DocFolder {
+		return &docdom.DocFolder{ID: uuid.New(), ProjectID: f.project, ParentID: parent, Name: name, CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	}
+	added := func(name string) uuid.UUID {
+		t.Helper()
+		g := guide(name, nil)
+		if err := docs.CreateFolder(ctx, g); err != nil {
+			t.Fatal(err)
+		}
+		return g.ID
+	}
+
+	renamed, deleted := added("Renamed"), added("Deleted")
+	for name, do := range map[string]func() error{
+		"create": func() error { return docs.CreateFolder(ctx, guide("New", nil)) },
+		"update": func() error {
+			_, err := docs.UpdateFolderAtomic(ctx, renamed, func(cur *docdom.DocFolder, _ func(uuid.UUID) (*docdom.DocFolder, error)) error {
+				cur.Name = "Renamed again"
+				return nil
+			})
+			return err
+		},
+		"delete": func() error { return docs.DeleteFolder(ctx, deleted) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			tx := f.request(true, `SELECT 1`)
+			done := f.waiting(do)
+			// As Trash and purgeTx go on: the other order would deadlock here.
+			if err := lockDocSeq(ctx, tx, f.project.String()); err != nil {
+				t.Fatal(err)
+			}
+			if err := tx.Commit(); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+
+	t.Run("a file moved into a folder that is deleted next goes with it", func(t *testing.T) {
+		folder, file := added("Guides"), f.upload("plan.txt", nil)
+		if err := f.during(true, func() error { return docs.DeleteFolder(ctx, folder) },
+			`UPDATE files SET folder_id = $2 WHERE id = $1`, file, folder); err != nil {
+			t.Fatal(err)
+		}
+		if n := f.node(file); n.DeletedAt == nil {
+			t.Fatal("the file is live in a folder that is in the trash")
+		}
+	})
+	t.Run("a folder made in one that was just deleted", func(t *testing.T) {
+		parent := added("Guides")
+		if err := f.during(true, func() error { return docs.CreateFolder(ctx, guide("Late", &parent)) },
+			`UPDATE file_folders SET deleted_at = NOW() WHERE id = $1`, parent); !errors.Is(err, docdom.ErrFolderNotFound) {
+			t.Fatalf("new folder = %v, want ErrFolderNotFound", err)
+		}
+	})
 }
