@@ -1,10 +1,12 @@
 package middleware
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,6 +20,7 @@ import (
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/Paca-AI/api/internal/transport/http/httpx"
 )
 
 // attrLoader serves the current attributes of existing resources and, as an
@@ -645,4 +648,90 @@ func TestRequireExportSelection(t *testing.T) {
 			t.Fatalf("got %d, want 400", rec.Code)
 		}
 	})
+}
+
+type statusCheckingLoader struct {
+	attrLoader
+	validStatuses map[string]bool
+}
+
+func (l statusCheckingLoader) Expand(_ context.Context, _, _ string, attrs map[string][]string) (map[string][]string, error) {
+	out := map[string][]string{}
+	for k, v := range attrs {
+		out[k] = v
+	}
+	if s := attrs["task.status_id"]; len(s) > 0 && s[0] != "" {
+		if !l.validStatuses[s[0]] {
+			return nil, &iam.InvalidAttributeError{Attribute: "task.status_id", Value: s[0]}
+		}
+		out["task.status_category"] = []string{"in_progress"}
+	}
+	return out, nil
+}
+
+func TestRequireRequestAttrs_UnknownStatusReturns400AndLogsDeny(t *testing.T) {
+	project, validStatus, unknownStatus, taskID := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	grant := projectGrant(project, iam.Statement{
+		Effect: iam.EffectAllow, Actions: []string{"tasks:write"}, Resources: []string{"project/*/task/*"},
+	})
+	user := iam.User("00000000-0000-0000-0000-0000000000aa")
+	a := newFakeIAM(&fakeIAMStore{grants: map[iam.Principal][]iam.Grant{user: {grant}}})
+	a.RegisterLoader(statusCheckingLoader{
+		attrLoader:    attrLoader{kind: "task", data: map[string]map[string][]string{taskID: {"task.status_id": {validStatus}}}},
+		validStatuses: map[string]bool{validStatus: true},
+	})
+
+	var logBuf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	change := RequireRequestAttrs(a, iam.ActionTasksWrite, ProjectChildResource("projectId", "task", "taskId"), TaskAttrs(nil), false)
+	bulk := RequireBulkTasks(a, iam.ActionTasksWrite, "projectId", nil, true)
+
+	r := chi.NewRouter()
+	r.Use(asCaller(uuid.MustParse("00000000-0000-0000-0000-0000000000aa"), uuid.Nil))
+	r.With(change).Patch("/projects/{projectId}/tasks/{taskId}", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	r.With(bulk).Patch("/projects/{projectId}/tasks/bulk", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	// PATCH with unknown status_id returns 400 naming status_id and logs the denial.
+	req := httptest.NewRequestWithContext(httpx.WithRequestID(t.Context(), "req-400"), http.MethodPatch,
+		"/projects/"+project+"/tasks/"+taskID, strings.NewReader(`{"status_id":"`+unknownStatus+`"}`))
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("got %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+	wantMsg := "status_id " + unknownStatus + " not found in project"
+	if !strings.Contains(rec.Body.String(), wantMsg) {
+		t.Fatalf("body %q does not contain %q", rec.Body.String(), wantMsg)
+	}
+	logged := logBuf.String()
+	for _, want := range []string{"authz denied", "tasks:write", "req-400", "task.status_id", unknownStatus} {
+		if !strings.Contains(logged, want) {
+			t.Errorf("debug log %q missing %q", logged, want)
+		}
+	}
+
+	// Bulk PATCH with unknown status_id also returns 400 naming status_id.
+	reqBulk := httptest.NewRequestWithContext(t.Context(), http.MethodPatch,
+		"/projects/"+project+"/tasks/bulk", strings.NewReader(`{"task_ids":["`+taskID+`"],"status_id":"`+unknownStatus+`"}`))
+	recBulk := httptest.NewRecorder()
+	r.ServeHTTP(recBulk, reqBulk)
+	if recBulk.Code != http.StatusBadRequest || !strings.Contains(recBulk.Body.String(), wantMsg) {
+		t.Fatalf("bulk got %d %s, want 400 with %q", recBulk.Code, recBulk.Body.String(), wantMsg)
+	}
+
+	// Valid status_id succeeds.
+	reqOK := httptest.NewRequestWithContext(t.Context(), http.MethodPatch,
+		"/projects/"+project+"/tasks/"+taskID, strings.NewReader(`{"status_id":"`+validStatus+`"}`))
+	recOK := httptest.NewRecorder()
+	r.ServeHTTP(recOK, reqOK)
+	if recOK.Code != http.StatusNoContent {
+		t.Fatalf("valid status got %d, want 204: %s", recOK.Code, recOK.Body.String())
+	}
 }

@@ -98,7 +98,7 @@ func RequireBulkTasks(a *iam.Authorizer, action iam.Action, projectParam string,
 				bulk.Append = map[string][]string{"task.assignee_id": added}
 			}
 			res, err := a.AuthorizeBulk(r.Context(), p, string(action), projectID, "task", distinctIDStrings(ids), bulk)
-			if !proceedIfAllowed(w, r, res.Allowed, err) {
+			if !proceedWithResult(w, r, string(action), "project/"+projectID+"/task/*", p, res, err) {
 				return
 			}
 			next.ServeHTTP(w, r)

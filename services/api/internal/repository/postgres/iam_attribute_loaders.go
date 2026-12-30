@@ -296,7 +296,7 @@ func (l *taskLoader) Expand(ctx context.Context, _, projectID string, newAttrs m
 		return out, nil
 	}
 	if _, err := uuid.Parse(statuses[0]); err != nil {
-		return nil, iam.ErrResourceNotInProject
+		return nil, &iam.InvalidAttributeError{Attribute: "task.status_id", Value: statuses[0]}
 	}
 	if _, err := uuid.Parse(projectID); err != nil {
 		return nil, iam.ErrResourceNotInProject
@@ -306,7 +306,7 @@ func (l *taskLoader) Expand(ctx context.Context, _, projectID string, newAttrs m
 		return nil, fmt.Errorf("iam loader task: expand: %w", err)
 	}
 	if len(category) == 0 {
-		return nil, iam.ErrResourceNotInProject // status missing or in another project
+		return nil, &iam.InvalidAttributeError{Attribute: "task.status_id", Value: statuses[0]} // status missing or in another project
 	}
 	out["task.status_category"] = category[:1]
 	return out, nil
@@ -342,7 +342,7 @@ func (l *docLoader) Expand(ctx context.Context, _, projectID string, newAttrs ma
 		return out, nil
 	}
 	if _, err := uuid.Parse(folders[0]); err != nil {
-		return nil, iam.ErrResourceNotInProject
+		return nil, &iam.InvalidAttributeError{Attribute: "doc.folder_id", Value: folders[0]}
 	}
 	if projectID != "" {
 		if _, err := uuid.Parse(projectID); err != nil {
@@ -354,7 +354,7 @@ func (l *docLoader) Expand(ctx context.Context, _, projectID string, newAttrs ma
 		return nil, fmt.Errorf("iam loader doc: expand: %w", err)
 	}
 	if len(anc) == 0 {
-		return nil, iam.ErrResourceNotInProject // folder missing or in another project
+		return nil, &iam.InvalidAttributeError{Attribute: "doc.folder_id", Value: folders[0]} // folder missing or in another project
 	}
 	out["doc.ancestor_folder_ids"] = dedupStrings(anc)
 	return out, nil

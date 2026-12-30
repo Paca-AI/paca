@@ -1,9 +1,10 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type {
-	PacaAPIClient,
-	PacaAPITaskExtendedClient,
-	PacaAPIViewsClient,
+import {
+	PacaAPIError,
+	type PacaAPIClient,
+	type PacaAPITaskExtendedClient,
+	type PacaAPIViewsClient,
 } from "../api/index.js";
 import { moreNotice } from "../api/paginate.js";
 import type { Task } from "../types/index.js";
@@ -461,6 +462,25 @@ export function getTaskTools(): Tool[] {
 }
 
 /**
+ * Appends a hint pointing to list_task_statuses when a create_task or
+ * update_task call with statusId fails due to a rejected status_id (or a 403
+ * from an older API server).
+ */
+function withStatusIdHint(err: unknown, statusId: string | undefined): unknown {
+	if (!statusId || !(err instanceof Error)) return err;
+	const msg = err.message;
+	if (!msg.includes("status_id") && !msg.startsWith("Permission denied")) {
+		return err;
+	}
+	if (msg.includes("list_task_statuses")) return err;
+	const nextMessage = `${msg} (Verify that statusId belongs to this project using list_task_statuses.)`;
+	if (err instanceof PacaAPIError) {
+		return new PacaAPIError(nextMessage, err.status, err.code, err.details);
+	}
+	return new Error(nextMessage);
+}
+
+/**
  * Handles task-related tool calls.
  * @param toolName - Name of the tool being called
  * @param args - Tool arguments
@@ -542,22 +562,27 @@ export async function handleTaskTool(
 				dueDate,
 				customFields,
 			} = CreateTaskSchema.parse(args);
-			const task = await client.createTask({
-				project_id: projectId,
-				title,
-				description,
-				status_id: statusId,
-				task_type_id: typeId,
-				sprint_id: sprintId,
-				assignee_id: assigneeId,
-				parent_task_id: parentTaskId,
-				importance,
-				story_points: storyPoints,
-				tags,
-				start_date: startDate,
-				due_date: dueDate,
-				custom_fields: customFields,
-			});
+			let task: Task;
+			try {
+				task = await client.createTask({
+					project_id: projectId,
+					title,
+					description,
+					status_id: statusId,
+					task_type_id: typeId,
+					sprint_id: sprintId,
+					assignee_id: assigneeId,
+					parent_task_id: parentTaskId,
+					importance,
+					story_points: storyPoints,
+					tags,
+					start_date: startDate,
+					due_date: dueDate,
+					custom_fields: customFields,
+				});
+			} catch (err) {
+				throw withStatusIdHint(err, statusId);
+			}
 			return {
 				content: [
 					{
@@ -586,21 +611,26 @@ export async function handleTaskTool(
 				dueDate,
 				customFields,
 			} = UpdateTaskSchema.parse(args);
-			const task = await client.updateTask(projectId, taskId, {
-				title,
-				description,
-				status_id: statusId,
-				task_type_id: typeId,
-				sprint_id: sprintId,
-				assignee_id: assigneeId,
-				parent_task_id: parentTaskId,
-				importance,
-				story_points: storyPoints,
-				tags,
-				start_date: startDate,
-				due_date: dueDate,
-				custom_fields: customFields,
-			});
+			let task: Task;
+			try {
+				task = await client.updateTask(projectId, taskId, {
+					title,
+					description,
+					status_id: statusId,
+					task_type_id: typeId,
+					sprint_id: sprintId,
+					assignee_id: assigneeId,
+					parent_task_id: parentTaskId,
+					importance,
+					story_points: storyPoints,
+					tags,
+					start_date: startDate,
+					due_date: dueDate,
+					custom_fields: customFields,
+				});
+			} catch (err) {
+				throw withStatusIdHint(err, statusId);
+			}
 			return {
 				content: [
 					{

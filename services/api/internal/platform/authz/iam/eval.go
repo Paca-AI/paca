@@ -47,6 +47,12 @@ type MatchedStatement struct {
 type Result struct {
 	Allowed bool
 	Matched []MatchedStatement
+	// InvalidAttribute is set when an AttributeExpander reports that a
+	// caller-supplied reference attribute (for example "task.status_id" or
+	// "doc.folder_id") does not exist or does not belong to the project.
+	// Allowed is always false when InvalidAttribute is non-empty.
+	InvalidAttribute string
+	InvalidValue     string
 }
 
 func inProject(projectID, resource string) bool {

@@ -123,20 +123,30 @@ describe("handleTaskTool – list_tasks", () => {
 		["=", "2026-12-27T20:19:39.123456Z"],
 		["==", "2026-12-27T20:19:39.12345Z"],
 		["=", "2026-12-27T20:19:39.12345Z"],
-	])("restores a missing '%s' on the task cursor for %s", async (missing, ca) => {
-		const cursor = Buffer.from(
-			JSON.stringify({ ca, id: "550e8400-e29b-41d4-a716-446655440000" }),
-		).toString("base64");
-		expect(cursor.endsWith(missing)).toBe(true);
-		const filters = { statusId: "st1", pageSize: 10, sprintId: null };
-		const client = makeApiClient();
-		await handleTaskTool(
-			"list_tasks",
-			{ projectId: "p1", ...filters, cursor: cursor.slice(0, -missing.length) },
-			client,
-		);
-		expect(client.listTasks).toHaveBeenCalledWith("p1", { ...filters, cursor });
-	});
+	])(
+		"restores a missing '%s' on the task cursor for %s",
+		async (missing, ca) => {
+			const cursor = Buffer.from(
+				JSON.stringify({ ca, id: "550e8400-e29b-41d4-a716-446655440000" }),
+			).toString("base64");
+			expect(cursor.endsWith(missing)).toBe(true);
+			const filters = { statusId: "st1", pageSize: 10, sprintId: null };
+			const client = makeApiClient();
+			await handleTaskTool(
+				"list_tasks",
+				{
+					projectId: "p1",
+					...filters,
+					cursor: cursor.slice(0, -missing.length),
+				},
+				client,
+			);
+			expect(client.listTasks).toHaveBeenCalledWith("p1", {
+				...filters,
+				cursor,
+			});
+		},
+	);
 
 	it.each([
 		"opaque-token",
@@ -229,21 +239,20 @@ describe("handleTaskTool – list_tasks", () => {
 		);
 	});
 
-	it.each([
-		"2026-12-31T00:00:00Z",
-		"2026-2-3",
-		"2026-02-30",
-	])("rejects the date %s before calling the API", async (date) => {
-		const client = makeApiClient();
-		await expect(
-			handleTaskTool(
-				"list_tasks",
-				{ projectId: "p1", dueDateBefore: date },
-				client,
-			),
-		).rejects.toThrow(/YYYY-MM-DD/);
-		expect(client.listTasks).not.toHaveBeenCalled();
-	});
+	it.each(["2026-12-31T00:00:00Z", "2026-2-3", "2026-02-30"])(
+		"rejects the date %s before calling the API",
+		async (date) => {
+			const client = makeApiClient();
+			await expect(
+				handleTaskTool(
+					"list_tasks",
+					{ projectId: "p1", dueDateBefore: date },
+					client,
+				),
+			).rejects.toThrow(/YYYY-MM-DD/);
+			expect(client.listTasks).not.toHaveBeenCalled();
+		},
+	);
 
 	it("advertises the new filters in the list_tasks schema", () => {
 		const listTasks = getTaskTools().find((t) => t.name === "list_tasks");
@@ -655,6 +664,55 @@ describe("handleTaskTool – update_task", () => {
 			makeApiClient(),
 		);
 		expect(result.content[0].text).toContain("updated successfully");
+	});
+
+	it("appends list_task_statuses hint when statusId is rejected with 400 or 403", async () => {
+		const client400 = makeApiClient({
+			updateTask: vi
+				.fn()
+				.mockRejectedValue(
+					new Error("status_id bad-id not found in project (HTTP 400)"),
+				),
+		});
+		await expect(
+			handleTaskTool(
+				"update_task",
+				{ projectId: "p1", taskId: "t1", statusId: "bad-id" },
+				client400,
+			),
+		).rejects.toThrow("list_task_statuses");
+
+		const client403 = makeApiClient({
+			updateTask: vi
+				.fn()
+				.mockRejectedValue(
+					new Error("Permission denied: insufficient permissions"),
+				),
+		});
+		await expect(
+			handleTaskTool(
+				"update_task",
+				{ projectId: "p1", taskId: "t1", statusId: "bad-id" },
+				client403,
+			),
+		).rejects.toThrow("list_task_statuses");
+	});
+
+	it("does not append list_task_statuses hint when statusId is omitted", async () => {
+		const client = makeApiClient({
+			updateTask: vi
+				.fn()
+				.mockRejectedValue(
+					new Error("Permission denied: insufficient permissions"),
+				),
+		});
+		await expect(
+			handleTaskTool(
+				"update_task",
+				{ projectId: "p1", taskId: "t1", title: "New" },
+				client,
+			),
+		).rejects.toThrow(/^Permission denied: insufficient permissions$/);
 	});
 });
 

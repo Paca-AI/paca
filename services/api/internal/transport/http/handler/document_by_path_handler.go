@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -205,6 +207,16 @@ func (h *DocumentHandler) authorizeDocWrite(ctx context.Context, p iam.Principal
 		return err
 	}
 	if !res.Allowed {
+		if res.InvalidAttribute != "" {
+			field := res.InvalidAttribute
+			if _, after, ok := strings.Cut(field, "."); ok {
+				field = after
+			}
+			if res.InvalidValue != "" {
+				return apierr.New(apierr.CodeBadRequest, fmt.Sprintf("%s %s not found in project", field, res.InvalidValue))
+			}
+			return apierr.New(apierr.CodeBadRequest, fmt.Sprintf("%s not found in project", field))
+		}
 		return apierr.New(apierr.CodeForbidden, "insufficient permissions")
 	}
 	return nil

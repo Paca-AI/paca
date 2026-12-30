@@ -1,10 +1,14 @@
 package middleware
 
 import (
+	"fmt"
+	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/Paca-AI/api/internal/apierr"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/Paca-AI/api/internal/transport/http/httpx"
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
 )
 
@@ -27,4 +31,55 @@ func proceedIfAllowed(w http.ResponseWriter, r *http.Request, allowed bool, err 
 		return false
 	}
 	return true
+}
+
+// proceedWithResult handles an IAM authorization result from attribute-aware
+// checks (AuthorizeCreate, AuthorizeChange, AuthorizeBulk). When an attribute
+// expander rejects an unknown or cross-project reference, it answers 400
+// naming the failing field instead of a misleading 403 role denial, and logs
+// every denial at debug level with the principal, action, resource and
+// request_id.
+func proceedWithResult(w http.ResponseWriter, r *http.Request, action, resource string, p iam.Principal, res iam.Result, err error) bool {
+	if err != nil {
+		presenter.Error(w, r, err)
+		return false
+	}
+	if res.Allowed {
+		return true
+	}
+	logAuthzDeny(r, action, resource, p, res)
+	if res.InvalidAttribute != "" {
+		presenter.Error(w, r, invalidAttributeError(res))
+		return false
+	}
+	presenter.Error(w, r, apierr.New(apierr.CodeForbidden, "insufficient permissions"))
+	return false
+}
+
+func invalidAttributeError(res iam.Result) error {
+	field := res.InvalidAttribute
+	if _, after, ok := strings.Cut(field, "."); ok {
+		field = after
+	}
+	if res.InvalidValue != "" {
+		return apierr.New(apierr.CodeBadRequest, fmt.Sprintf("%s %s not found in project", field, res.InvalidValue))
+	}
+	return apierr.New(apierr.CodeBadRequest, fmt.Sprintf("%s not found in project", field))
+}
+
+func logAuthzDeny(r *http.Request, action, resource string, p iam.Principal, res iam.Result) {
+	attrs := []any{
+		"action", action,
+		"resource", resource,
+		"principal_type", p.Type,
+		"principal_id", p.ID,
+		"request_id", httpx.RequestIDFromContext(r.Context()),
+	}
+	if res.InvalidAttribute != "" {
+		attrs = append(attrs, "invalid_attribute", res.InvalidAttribute)
+		if res.InvalidValue != "" {
+			attrs = append(attrs, "invalid_value", res.InvalidValue)
+		}
+	}
+	slog.DebugContext(r.Context(), "authz denied", attrs...)
 }

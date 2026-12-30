@@ -70,9 +70,12 @@ func (a *Authorizer) AuthorizeBulk(ctx context.Context, p Principal, action, pro
 	}
 	// A new value's derived attributes do not depend on which resource gets it.
 	if ex, ok := l.(AttributeExpander); ok && !change.empty() {
+		if !PossiblyAllowed(grants, action, "project/"+projectID+"/"+kind+"/*") {
+			return Result{}, nil
+		}
 		set, err = ex.Expand(ctx, ids[0], projectID, change.Set)
 		if errors.Is(err, ErrResourceNotInProject) {
-			return Result{}, nil
+			return invalidAttrResult(err), nil
 		}
 		if err != nil {
 			return Result{}, fmt.Errorf("iam: expand %s attributes: %w", kind, err)

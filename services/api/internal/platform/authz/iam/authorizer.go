@@ -43,6 +43,30 @@ type Invalidator interface {
 // attributes, which would satisfy negated conditions).
 var ErrResourceNotInProject = errors.New("iam: resource not found in project")
 
+// InvalidAttributeError wraps ErrResourceNotInProject to identify which
+// caller-supplied attribute failed expansion (for example "task.status_id" or
+// "doc.folder_id"). Callers can check errors.Is(err, ErrResourceNotInProject)
+// as before, while AuthorizeChange/AuthorizeCreate/AuthorizeBulk expose the
+// failing attribute on Result so HTTP middleware can return 400 instead of 403.
+type InvalidAttributeError struct {
+	Attribute string
+	Value     string
+}
+
+func (e *InvalidAttributeError) Error() string {
+	return fmt.Sprintf("iam: attribute %s not found in project", e.Attribute)
+}
+
+func (e *InvalidAttributeError) Unwrap() error { return ErrResourceNotInProject }
+
+func invalidAttrResult(err error) Result {
+	var ia *InvalidAttributeError
+	if errors.As(err, &ia) {
+		return Result{InvalidAttribute: ia.Attribute, InvalidValue: ia.Value}
+	}
+	return Result{}
+}
+
 // AttributeLoader loads condition attributes for one resource kind. Load
 // returns values only for the requested keys. projectID is the project from
 // the resource string ("" for platform-level resources, which skips the
@@ -197,7 +221,7 @@ func (a *Authorizer) AuthorizeChange(ctx context.Context, p Principal, action, r
 			if ex, ok := l.(AttributeExpander); ok {
 				newAttrs, err = ex.Expand(ctx, id, proj, newAttrs)
 				if errors.Is(err, ErrResourceNotInProject) {
-					return Result{}, nil
+					return invalidAttrResult(err), nil
 				}
 				if err != nil {
 					return Result{}, fmt.Errorf("iam: expand %s attributes: %w", kind, err)
@@ -222,12 +246,15 @@ func (a *Authorizer) AuthorizeCreate(ctx context.Context, p Principal, action, r
 	if err != nil {
 		return Result{}, fmt.Errorf("iam: list grants: %w", err)
 	}
+	if !PossiblyAllowed(grants, action, resource) {
+		return Result{}, nil
+	}
 	if kind, _, proj := ParseResource(resource); kind != "" {
 		if l, ok := a.loader(kind); ok {
 			if ex, ok := l.(AttributeExpander); ok {
 				attrs, err = ex.Expand(ctx, "", proj, attrs)
 				if errors.Is(err, ErrResourceNotInProject) {
-					return Result{}, nil
+					return invalidAttrResult(err), nil
 				}
 				if err != nil {
 					return Result{}, fmt.Errorf("iam: expand %s attributes: %w", kind, err)
