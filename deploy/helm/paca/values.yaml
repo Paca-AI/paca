@@ -255,6 +255,7 @@ nfsProvisioner:
 # ---------------------------------------------------------------------------
 api:
   replicaCount: 1
+  logLevel: info
   image:
     repository: ghcr.io/paca-ai/paca-api
     tag: "latest"

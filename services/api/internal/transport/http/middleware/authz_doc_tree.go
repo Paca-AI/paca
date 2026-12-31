@@ -122,8 +122,9 @@ func authorizeDocTree(r *http.Request, a *iam.Authorizer, lookup DocTreeLookup, 
 	if err != nil {
 		return false, err
 	}
-	for _, res := range results {
+	for i, res := range results {
 		if !res.Allowed {
+			LogAuthzDeny(r.Context(), queries[i].Action, queries[i].Resource, p, res)
 			return false, nil
 		}
 	}

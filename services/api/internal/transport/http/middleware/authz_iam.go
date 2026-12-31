@@ -144,6 +144,7 @@ func authorizeAll(r *http.Request, a *iam.Authorizer, checks []ActionCheck) (boo
 			return false, err
 		}
 		if !result.Allowed {
+			LogAuthzDeny(r.Context(), string(c.Action), resources[i], p, result)
 			return false, nil
 		}
 	}

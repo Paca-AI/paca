@@ -323,7 +323,7 @@ func TestE2EBulkEndpoints_UpdateAndDelete(t *testing.T) {
 			change map[string]any
 			want   int
 		}{
-			"status":   {map[string]any{"status_id": statusIDByName(statuses, "Done")}, http.StatusForbidden},
+			"status":   {map[string]any{"status_id": statusIDByName(statuses, "Done")}, http.StatusBadRequest},
 			"assignee": {map[string]any{"assignee_ids": []string{uuid.NewString()}}, http.StatusBadRequest},
 		} {
 			c.change["task_ids"] = []string{a, b}

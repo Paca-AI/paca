@@ -192,12 +192,14 @@ func RequireAssignRoles(a *iam.Authorizer, t AssignTarget) func(http.Handler) ht
 				return
 			}
 			for _, id := range affected {
-				res, err := a.Authorize(r.Context(), p, string(iam.ActionRolesAssign), prefix+id.String())
+				resource := prefix + id.String()
+				res, err := a.Authorize(r.Context(), p, string(iam.ActionRolesAssign), resource)
 				if err != nil {
 					presenter.Error(w, r, err)
 					return
 				}
 				if !res.Allowed {
+					LogAuthzDeny(r.Context(), string(iam.ActionRolesAssign), resource, p, res)
 					presenter.Error(w, r, errNotAssignable)
 					return
 				}

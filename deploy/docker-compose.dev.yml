@@ -131,6 +131,7 @@ services:
       GOFLAGS: "-p=1"
       ENV: development
       PORT: "8080"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: postgres://paca:paca@postgres:5432/paca?sslmode=disable
       REDIS_URL: redis://valkey:6379/0
       JWT_SECRET: dev-change-in-production

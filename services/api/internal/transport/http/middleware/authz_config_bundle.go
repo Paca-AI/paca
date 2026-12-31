@@ -94,8 +94,8 @@ func RequireExportSelection(a *iam.Authorizer, projectParam string) func(http.Ha
 					presenter.Error(w, r, err)
 					return
 				}
-				for _, res := range results {
-					if !proceedIfAllowed(w, r, res.Allowed, nil) {
+				for i, res := range results {
+					if !proceedWithResult(w, r, queries[i].Action, queries[i].Resource, p, res, nil) {
 						return
 					}
 				}

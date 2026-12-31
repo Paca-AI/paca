@@ -104,7 +104,7 @@ func RequireRequestAttrsFromRequest(a *iam.Authorizer, action iam.Action, res Re
 			default:
 				res, err = a.AuthorizeChange(r.Context(), p, string(action), resource, attrs)
 			}
-			if proceedIfAllowed(w, r, res.Allowed, err) {
+			if proceedWithResult(w, r, string(action), resource, p, res, err) {
 				next.ServeHTTP(w, r)
 			}
 		})

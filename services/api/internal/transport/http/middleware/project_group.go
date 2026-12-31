@@ -73,5 +73,10 @@ func assignsEveryRole(r *http.Request, a *iam.Authorizer, projectParam string) (
 	if err != nil {
 		return false, err
 	}
-	return a.AuthorizeAll(r.Context(), p, iam.ActionRolesAssign, "project/"+projectID+"/role/*")
+	resource := "project/" + projectID + "/role/*"
+	allowed, err := a.AuthorizeAll(r.Context(), p, iam.ActionRolesAssign, resource)
+	if err == nil && !allowed {
+		LogAuthzDeny(r.Context(), string(iam.ActionRolesAssign), resource, p, iam.Result{})
+	}
+	return allowed, err
 }

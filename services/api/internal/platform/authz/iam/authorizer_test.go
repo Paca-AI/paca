@@ -663,6 +663,22 @@ func TestExpandErrors(t *testing.T) {
 	if res, err := a.AuthorizeChange(ctx, u1, "docs:write", "project/p1/doc/d", map[string][]string{"doc.folder_id": {"f"}}); err != nil || res.Allowed {
 		t.Fatalf("cross-project folder must deny: %+v %v", res, err)
 	}
+	iaErr := &InvalidAttributeError{Attribute: "doc.folder_id", Value: "bad-folder"}
+	a, _ = newTestAuthorizer(g, &errExpander{fakeLoader: fakeLoader{kind: "doc"}, err: iaErr})
+	if res, err := a.AuthorizeChange(ctx, u1, "docs:write", "project/p1/doc/d", map[string][]string{"doc.folder_id": {"bad-folder"}}); err != nil || res.Allowed || res.InvalidAttribute != "doc.folder_id" || res.InvalidValue != "bad-folder" {
+		t.Fatalf("invalid attribute on change: got %+v %v", res, err)
+	}
+	if res, err := a.AuthorizeCreate(ctx, u1, "docs:write", "project/p1/doc/*", map[string][]string{"doc.folder_id": {"bad-folder"}}); err != nil || res.Allowed || res.InvalidAttribute != "doc.folder_id" || res.InvalidValue != "bad-folder" {
+		t.Fatalf("invalid attribute on create: got %+v %v", res, err)
+	}
+	// An unauthorized caller must still get a plain role denial (no InvalidAttribute).
+	noAccess, _ := newTestAuthorizer(nil, &errExpander{fakeLoader: fakeLoader{kind: "doc"}, err: iaErr})
+	if res, err := noAccess.AuthorizeCreate(ctx, u1, "docs:write", "project/p1/doc/*", map[string][]string{"doc.folder_id": {"bad-folder"}}); err != nil || res.Allowed || res.InvalidAttribute != "" {
+		t.Fatalf("unauthorized create must not expose invalid attribute: got %+v %v", res, err)
+	}
+	if res, err := noAccess.AuthorizeBulk(ctx, u1, "docs:write", "p1", "doc", []string{"d"}, BulkChange{Set: map[string][]string{"doc.folder_id": {"bad-folder"}}}); err != nil || res.Allowed || res.InvalidAttribute != "" {
+		t.Fatalf("unauthorized bulk must not expose invalid attribute: got %+v %v", res, err)
+	}
 	a, _ = newTestAuthorizer(g, &errExpander{fakeLoader: fakeLoader{kind: "doc"}, err: errors.New("db")})
 	if res, err := a.AuthorizeChange(ctx, u1, "docs:write", "project/p1/doc/d", map[string][]string{"doc.folder_id": {"f"}}); err == nil || res.Allowed {
 		t.Fatalf("other expand error must propagate: %+v %v", res, err)

@@ -55,8 +55,9 @@ func RequireLinkTarget(a *iam.Authorizer, action iam.Action, projectParam string
 				presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "authorization not configured"))
 				return
 			}
-			res, err := a.Authorize(r.Context(), p, string(action), "project/"+projectID+"/task/"+body.TargetTaskID.String())
-			if !proceedIfAllowed(w, r, res.Allowed, err) {
+			resource := "project/" + projectID + "/task/" + body.TargetTaskID.String()
+			res, err := a.Authorize(r.Context(), p, string(action), resource)
+			if !proceedWithResult(w, r, string(action), resource, p, res, err) {
 				return
 			}
 			next.ServeHTTP(w, r)
