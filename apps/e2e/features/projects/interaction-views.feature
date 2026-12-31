@@ -747,3 +747,10 @@ Feature: Interaction views (board and list layouts)
     Scenario: Sprint columns appear before the Backlog column in the table view
       Given the project has a planned sprint "E2E_SPRINT_COL_A" and an active sprint "E2E_SPRINT_COL_B"
       Then the sprint columns for "E2E_SPRINT_COL_A" and "E2E_SPRINT_COL_B" should appear before the "Backlog" column
+
+  Rule: Gantt drops use the underlying custom field value
+
+    Scenario: Dropping onto an unassigned Gantt row clears the number field
+      Given the Gantt view groups tasks by Budget and one task has no budget
+      When I drag a budgeted task onto the task without a budget
+      Then the moved task should have no budget
