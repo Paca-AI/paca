@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -119,4 +120,41 @@ it("shows the workspace menu for a project the user may not open", async () => {
 	renderSidebar(["conversations:read"]);
 	expect(await screen.findByRole("link", { name: "Home" })).toBeInTheDocument();
 	expect(item()).toHaveAttribute("href", "/conversations");
+});
+
+describe("the menu of a document", () => {
+	const names = async (actions: string[]) => {
+		route.params = { projectId: "p1" };
+		const answers: Record<string, unknown> = {
+			"/projects/p1": { id: "p1", name: "Apollo" },
+			"/projects/p1/members/me/permissions": { actions },
+			"/projects/p1/docs/folders": { items: [] },
+			"/projects/p1/docs": {
+				items: [{ id: "d1", title: "Handbook", folder_id: null }],
+			},
+		};
+		http.get.mockImplementation((url: string) =>
+			answers[url]
+				? Promise.resolve({ data: { data: answers[url] } })
+				: new Promise(() => {}),
+		);
+		renderSidebar([]);
+		const doc = await screen.findByRole("button", { name: "Handbook" });
+		const menu = doc.nextElementSibling;
+		if (!menu) return [];
+		await userEvent.click(menu);
+		return (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+	};
+
+	it.each([
+		[["docs:read"], []],
+		[["docs:read", "docs:write"], ["Rename"]],
+		[["docs:read", "docs:delete"], ["Delete"]],
+		[
+			["docs:read", "docs:write", "docs:delete"],
+			["Rename", "Delete"],
+		],
+	])("with %j offers %j", async (actions, offered) => {
+		expect(await names(actions)).toEqual(offered);
+	});
 });

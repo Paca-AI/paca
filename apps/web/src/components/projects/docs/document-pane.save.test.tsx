@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	act,
+	configure,
 	fireEvent,
 	render,
 	screen,
@@ -103,6 +104,9 @@ vi.mock("./doc-editor", () => ({
 
 import { DocumentPane, type LeaveDocument } from "./document-pane";
 
+// The first render is slow on a busy machine.
+configure({ asyncUtilTimeout: 4000 });
+
 const para = (text: string) => ({
 	type: "paragraph",
 	props: {},
@@ -169,7 +173,8 @@ describe("DocumentPane content save", () => {
 		renderPane();
 		await clickEdit();
 		await clickSave();
-		await waitFor(() => expect(m.updateDocument).toHaveBeenCalledTimes(1));
+		// Saves are ignored while one is in flight.
+		await screen.findByText("Saved");
 		await clickSave();
 		await waitFor(() => expect(m.updateDocument).toHaveBeenCalledTimes(2));
 		expect(m.updateDocument.mock.calls.map((c) => c[3])).toEqual([
@@ -267,6 +272,7 @@ describe("DocumentPane content save", () => {
 		});
 		vi.useRealTimers();
 		await waitFor(() => expect(m.toastAdd).toHaveBeenCalledTimes(1));
+		await screen.findByText("Unsaved"); // the save has settled
 		return view;
 	}
 
@@ -335,6 +341,7 @@ describe("DocumentPane content save", () => {
 		});
 		vi.useRealTimers();
 		await waitFor(() => expect(m.toastAdd).toHaveBeenCalledTimes(1));
+		await screen.findByText("Unsaved"); // the save has settled
 		m.editorBlocks.mockReturnValue([para("b typed")]);
 		view.switchTo("b");
 		await clickEdit();
@@ -399,7 +406,7 @@ describe("DocumentPane content save", () => {
 		await act(async () => screen.getByText("type-now").click());
 		await act(async () => finish(doc([para("mine")], "h10")));
 		await waitFor(() => expect(m.toastClose).toHaveBeenCalledWith("toast-1"));
-		expect(screen.getByText(/unsaved/i)).toBeTruthy();
+		expect(await screen.findByText(/unsaved/i)).toBeTruthy();
 
 		m.editorBlocks.mockReturnValue([para("mine"), para("more")]);
 		m.updateDocument.mockResolvedValueOnce(
@@ -417,7 +424,7 @@ describe("DocumentPane content save", () => {
 		m.updateDocument.mockResolvedValueOnce(doc([para("mine")], "h10"));
 		await act(async () => onClickOf(0)());
 		await waitFor(() => expect(m.toastClose).toHaveBeenCalledWith("toast-1"));
-		expect(screen.getByText(/unsaved/i)).toBeTruthy();
+		expect(await screen.findByText(/unsaved/i)).toBeTruthy();
 	});
 
 	it("shows Saved when a later save succeeds although an earlier one's conflict landed after it was queued", async () => {
@@ -431,8 +438,11 @@ describe("DocumentPane content save", () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		renderPane();
 		await clickEdit();
-		await clickSave();
-		await clickSave();
+		// Both before the pane shows the first one as being saved.
+		await act(async () => {
+			fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+			fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+		});
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(3000);
 		});
@@ -447,15 +457,24 @@ describe("DocumentPane content save", () => {
 		const b = { ...doc([para("b")], "b0"), id: "b" };
 		let dLoads = 0;
 		const agent = doc([para("a"), para("agent")], "h5");
-		m.getDocument.mockImplementation(async (_p: string, id: string) =>
-			id === "b" ? b : ++dLoads === 1 ? a : agent,
-		);
+		let refetched = () => {};
+		const editing = new Promise<void>((resolve) => {
+			refetched = resolve;
+		});
+		m.getDocument.mockImplementation(async (_p: string, id: string) => {
+			if (id === "b") return b;
+			if (++dLoads === 1) return a;
+			// Not before Edit, so editing starts from the old text.
+			await editing;
+			return agent;
+		});
 		const { switchTo } = renderPane("d");
 		await screen.findByTestId("editor");
 		switchTo("b");
 		await waitFor(() => expect(m.getDocument).toHaveBeenCalledWith("p", "b"));
 		switchTo("d");
 		await clickEdit();
+		refetched();
 		// The editor holds the agent's text plus the person's.
 		const mine = [para("a"), para("agent"), para("mine")];
 		m.editorBlocks.mockReturnValue(mine);
@@ -567,8 +586,8 @@ describe("DocumentPane editing", () => {
 		m.updateDocument.mockRejectedValueOnce(new Error("network down"));
 		await clickButton("Update");
 		await waitFor(() => expect(m.saveFailed).toHaveBeenCalledTimes(1));
+		expect(await screen.findByText("Unsaved")).toBeTruthy();
 		expect(editable()).toBe("true");
-		expect(screen.getByText("Unsaved")).toBeTruthy();
 
 		m.updateDocument.mockResolvedValueOnce(doc([para("ab")], "h1"));
 		await clickButton("Update");

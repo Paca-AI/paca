@@ -15,11 +15,13 @@ import {
 import {
 	API_URL,
 	addProjectMember,
+	allowPolicy,
 	authRequest,
 	BASE_URL,
 	cleanupProjectsByPrefix,
 	cleanupUsersByPrefix,
 	createProject,
+	createProjectRole,
 	createUserWithPassword,
 	newRunId,
 	projectRoleIdByName,
@@ -591,6 +593,48 @@ test.describe("Documentation in Files", () => {
 		);
 		expect(res.status()).toBe(403);
 		expect(await docStatus(request, projectId, docId)).toBe(200);
+	});
+
+	test("a role that may only delete documents is offered just that in the sidebar", async ({
+		page,
+		request,
+		playwright,
+	}) => {
+		await authRequest(request);
+		await cleanupUsersByPrefix(request, TEST_PREFIX);
+		const projectId = await createProject(request, uniqueName("deleter"));
+		const docId = await createDoc(request, projectId, "Handbook");
+		const username = uniqueName("member");
+		const userId = await createUserWithPassword(request, playwright, {
+			username,
+			fullName: username,
+		});
+		const role = await createProjectRole(
+			request,
+			projectId,
+			"Cleaner",
+			allowPolicy(["projects:read", "docs:read", "docs:delete"], { projectId }),
+		);
+		await addProjectMember(request, projectId, userId, [role.id]);
+
+		await signIn(page, username, RESTRICTED_PASSWORD);
+		await page.goto(`${BASE_URL}/projects/${projectId}/docs/${docId}`);
+		await expect(page.locator(".bn-editor").first()).toBeVisible();
+		const viewport = page.viewportSize();
+		if (viewport && viewport.width < 768) {
+			await page
+				.getByRole("main")
+				.getByRole("button", { name: "Toggle Sidebar" })
+				.click();
+		}
+		const row = page
+			.getByRole("button", { name: "Handbook", exact: true })
+			.locator("..");
+		await row.hover();
+		await row.getByRole("button").last().click();
+		await expect(page.getByRole("menuitem")).toHaveText(["Delete"]);
+		await page.getByRole("menuitem", { name: "Delete" }).click();
+		await expect.poll(() => docStatus(request, projectId, docId)).toBe(404);
 	});
 
 	test("trashing a documentation folder takes its documents and files, and restoring brings them back", async ({

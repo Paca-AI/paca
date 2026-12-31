@@ -25,6 +25,8 @@ Feature: Note views
 
     Scenario: Unsaved text is not lost by opening another view
       Given two note views exist and the user has typed into one of them
+      When the user clicks the tab of the open one
+      Then nothing should be asked
       When the user opens the other one
       Then the user should be asked whether to discard the changes
       And keeping on editing should keep the text

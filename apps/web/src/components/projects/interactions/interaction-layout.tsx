@@ -522,16 +522,20 @@ export function InteractionLayout({
 		}
 	});
 
-	// Changing view is no navigation, so a note with unsaved text is asked first.
-	const noteLeaveRef = useRef<LeaveDocument | null>(null);
-	const openView = useCallback((viewId: string) => {
-		const open = () => setPreferredViewId(viewId);
-		if (noteLeaveRef.current) noteLeaveRef.current(open);
-		else open();
-	}, []);
-
 	const activeView = views.find((v) => v.id === preferredViewId) ?? views[0];
 	const activeViewId = activeView?.id ?? "";
+	// Changing view is no navigation, so a note with unsaved text is asked first.
+	// Opening the view that is already open leaves nothing.
+	const noteLeaveRef = useRef<LeaveDocument | null>(null);
+	const openView = useCallback(
+		(viewId: string) => {
+			const open = () => setPreferredViewId(viewId);
+			if (noteLeaveRef.current && viewId !== activeViewId) {
+				noteLeaveRef.current(open);
+			} else open();
+		},
+		[activeViewId],
+	);
 	// A note view shows documents, not tasks: no task query runs for it.
 	const isNoteView = activeView?.layout === "Note";
 	// A calendar view loads the tasks of the days on screen itself, so none of

@@ -172,7 +172,7 @@ Examples:
 | `sprints` | `sprints:read`, `sprints:write` | View / manage sprints. |
 | `views` | `views:read`, `views:write` | View / manage board, backlog and timeline views. |
 | `docs` | `docs:read`, `docs:write` | View / create, edit, move and restore documents and folders. Also required, on top of `files:*`, for anything in the project's Documentation folder when reached through Files (folders, documents and the files inside it). |
-| | `docs:delete` | Delete documents and documentation folders, into the trash or for good, from the docs or from Files. Of the built-in project roles only `Admin` holds it, through `*`. |
+| | `docs:delete` | Delete documents and documentation folders, into the trash or for good. From Files it also takes `docs:write` and `files:write`, like any change there. Of the built-in project roles only `Admin` holds it, through `*`. |
 | | `docs:lock` | Unlock a locked managed copy, or edit, trash or purge one, whoever locked it. The account that locked a document can do both without it. Locks that existed before the lock recorded who were assigned to the document's last editor. Project admins hold it through `*`; the project editor role does not. |
 | `initiatives` | `initiatives:read`, `initiatives:write` | View workspace initiatives / create, edit, delete them and link work. Checked on the platform root `initiative/*`. The linked work itself is still filtered by each project's `tasks:read`. |
 | `files` | `files:read`, `files:write` | Browse, preview and download files / upload, organise, trash and restore them. A project's files are checked on the project; the general (workspace) files on the platform root `file/*`. |
@@ -359,7 +359,7 @@ Upgrading from the old flat-permission model is a breaking release with one-way 
 
 **`tasks:comment` and `tasks:delete` were split out of `tasks:write`** (migration `000112`). Roles that had `tasks:write` got both, so nothing changes for them. A role you create afterwards with only `tasks:write`, for example from a script, can neither comment on tasks nor delete them. Agents reply through comments, so give their roles `tasks:comment`. The same goes for a new `Deny`: one that names only `tasks:write` no longer stops deleting or commenting, so name all three to block them.
 
-**`docs:delete` was split out of `docs:write`** (migration `000125`), and deleting documents is now for project admins. Members with the built-in `Editor` or `Analyst` role can no longer delete documents or documentation folders, in existing projects too; to give that back, add `docs:delete` to the role. Every other role that had `docs:write` got `docs:delete`, so nothing changes for it. As with tasks, a new `Deny` must name both to block both.
+**`docs:delete` was split out of `docs:write`** (migration `000125`), and deleting documents is now for project admins. Members with the built-in `Editor` or `Analyst` role can no longer delete documents or documentation folders, in existing projects too; to give that back, add `docs:delete` to the role. Every other role that had `docs:write` got `docs:delete`, so nothing changes for it. The migration knows the two built-in roles by their names: one you renamed got `docs:delete`, and a project role of your own called `Editor` or `Analyst` did not, so check those after upgrading. As with tasks, a new `Deny` must name both to block both.
 
 ## Cheat sheet
 

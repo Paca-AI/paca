@@ -86,6 +86,13 @@ Feature: Documentation
       Then deleting should not be offered
       And the server should refuse to delete the document
 
+    Scenario: A role that may only delete documents is offered just that in the sidebar
+      Given a document exists in the project
+      And the user's role in the project may read and delete documents but not write them
+      When the user opens the options of the document in the sidebar
+      Then only "Delete" should be offered
+      And choosing it should delete the document
+
     Scenario: Member without write permission can view but not edit a document
       Given a document named "Read-Only Doc" exists in the project
       And the user is a member of the project with only "docs:read" permission

@@ -9,6 +9,10 @@
 -- keeps what it allowed. Deny statements get it in every role, Editor and
 -- Analyst too, so nothing that was denied is opened. Statements that use
 -- "docs:*" or "*" already cover it. Safe to run twice.
+--
+-- Nothing marks Editor and Analyst as built in, so they are known by name: one
+-- that was renamed gets the new action, and an administrator's own project
+-- role with one of these names does not.
 
 UPDATE roles r
    SET policy = jsonb_set(r.policy, '{statements}', (

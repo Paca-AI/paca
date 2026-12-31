@@ -154,8 +154,13 @@ test.describe("A note with unsaved text", () => {
 		await editor.click();
 		await page.keyboard.type("Decided on Friday");
 
-		await view("Other notes").click();
+		// Its own tab leaves nothing, so nothing is asked.
 		const dialog = page.getByRole("alertdialog");
+		await view("Meeting notes").click();
+		await expect(page.getByText("Unsaved", { exact: true })).toBeVisible();
+		await expect(dialog).toHaveCount(0);
+
+		await view("Other notes").click();
 		await expect(dialog).toContainText("Discard unsaved changes?");
 		await dialog.getByRole("button", { name: "Keep editing" }).click();
 		await expect(editor).toContainText("Decided on Friday");
