@@ -577,6 +577,15 @@
     ],
     "base_url": "https://api.perplexity.ai"
   },
+  "quicksilverpro": {
+    "models": [
+      "deepseek-v4.1-flash-1214",
+      "glm-5.3-flash",
+      "gpt-6-luna",
+      "qwen4-35b-a3b"
+    ],
+    "base_url": "https://api.quicksilverpro.io"
+  },
   "runcrate": {
     "models": [
       "Qwen/Qwen3-235B-A22B-Instruct-2507",
