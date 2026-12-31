@@ -32,7 +32,7 @@ function plainText(content: unknown): string {
 /**
  * Turns the text of a Markdown file into a document: the blocks BlockNote's own
  * Markdown parser makes, and a title. A file that starts with a level-1 heading
- * (as a downloaded document does) takes it as the title and drops it from the
+ * without a slash takes it as the title and drops it from the
  * body; any other file is titled by its name without the extension.
  */
 export function markdownToDocument(
@@ -46,7 +46,9 @@ export function markdownToDocument(
 	const first = blocks[0] as BlockLike | undefined;
 	if (first?.type === "heading" && first.props?.level === 1) {
 		const heading = plainText(first.content);
-		if (heading) return { title: heading, blocks: blocks.slice(1) };
+		if (heading && !heading.includes("/")) {
+			return { title: heading, blocks: blocks.slice(1) };
+		}
 	}
 	return { title: fallback || "Untitled", blocks };
 }

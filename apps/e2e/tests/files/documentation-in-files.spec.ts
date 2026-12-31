@@ -230,6 +230,11 @@ test.describe("Documentation in Files", () => {
 				body: "# Evaluation criteria\n\nScore every proposal on cost and risk.\n",
 			},
 			{
+				name: "pipeline.md",
+				mimeType: "text/markdown",
+				body: "# CI/CD\n\nBuild and deploy.\n",
+			},
+			{
 				name: "plain-notes.md",
 				mimeType: "text/markdown",
 				body: "No heading here, just text.\n",
@@ -245,6 +250,10 @@ test.describe("Documentation in Files", () => {
 		await expect(item(page, "Evaluation criteria.md")).toBeVisible({
 			timeout: 30_000,
 		});
+		await expect(item(page, "pipeline.md")).toBeVisible();
+		await item(page, "pipeline.md").click({ button: "right" });
+		await expect(page.getByRole("menuitem", { name: "Open document" })).toBeVisible();
+		await page.keyboard.press("Escape");
 		await expect(item(page, "plain-notes.md")).toBeVisible();
 		await expect(item(page, "evidence.txt")).toBeVisible();
 		// Never stored as a Markdown file.
