@@ -1166,6 +1166,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "Chỉnh sửa",
+			"update": "Cập nhật",
+			"close": "Đóng",
+			"discardDescription": "Các thay đổi từ lần cập nhật gần nhất sẽ không được lưu. Nếu người khác đang cùng chỉnh sửa, nội dung của bạn vẫn còn trong trình soạn thảo của họ.",
 			"unsaved": "Chưa lưu",
 			"saving": "Đang lưu…",
 			"saved": "Đã lưu",

@@ -1166,6 +1166,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "编辑",
+			"update": "更新",
+			"close": "关闭",
+			"discardDescription": "上次更新之后的更改不会保存。如果其他人正在和你一起编辑，你的内容会保留在他们的编辑器中。",
 			"unsaved": "未保存",
 			"saving": "正在保存…",
 			"saved": "已保存",

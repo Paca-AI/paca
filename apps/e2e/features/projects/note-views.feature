@@ -23,6 +23,13 @@ Feature: Note views
       When the user types "Ship note views" into the editor and saves
       Then the view's one document should be stored with that content
 
+    Scenario: Unsaved text is not lost by opening another view
+      Given two note views exist and the user has typed into one of them
+      When the user opens the other one
+      Then the user should be asked whether to discard the changes
+      And keeping on editing should keep the text
+      And discarding should open the other view
+
   @authenticated
   Rule: The document belongs to its view
 

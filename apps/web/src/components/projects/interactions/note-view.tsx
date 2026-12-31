@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NotebookPen } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { DocumentPane } from "@/components/projects/docs/document-pane";
+import {
+	DocumentPane,
+	type LeaveDocument,
+} from "@/components/projects/docs/document-pane";
 import { NoPermissionState } from "@/components/shared/no-permission-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,6 +25,8 @@ interface NoteViewProps {
 	/** Where the document's save status and comments and activity toggle go:
 	 *  the view header, next to where other views keep their settings. */
 	headerSlot: HTMLElement | null;
+	/** What another view must be opened through while the note has unsaved text. */
+	leaveRef: RefObject<LeaveDocument | null>;
 }
 
 /**
@@ -32,7 +37,12 @@ interface NoteViewProps {
  * The document is created the first time someone who can write opens the
  * view. Reading it needs docs:read and changing it docs:write.
  */
-export function NoteView({ projectId, viewId, headerSlot }: NoteViewProps) {
+export function NoteView({
+	projectId,
+	viewId,
+	headerSlot,
+	leaveRef,
+}: NoteViewProps) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
 	const { hasProjectPermission, isLoading: permissionsLoading } =
@@ -98,6 +108,7 @@ export function NoteView({ projectId, viewId, headerSlot }: NoteViewProps) {
 					projectId={projectId}
 					docId={doc.id}
 					headerSlot={headerSlot}
+					leaveRef={leaveRef}
 				/>
 			</div>
 		);

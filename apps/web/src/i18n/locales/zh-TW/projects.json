@@ -1167,6 +1167,10 @@
 				"title": "您沒有權限檢視此文件",
 				"description": "請專案管理員授予您 docs.read 權限。"
 			},
+			"edit": "編輯",
+			"update": "更新",
+			"close": "關閉",
+			"discardDescription": "上次更新之後的變更不會儲存。如果其他人正在和你一起編輯，你的內容會保留在他們的編輯器中。",
 			"unsaved": "未儲存",
 			"saving": "儲存中…",
 			"saved": "已儲存",

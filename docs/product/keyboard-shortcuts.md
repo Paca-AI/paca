@@ -131,18 +131,16 @@ Submenus reuse the same option lists the card popovers already render
 
 | Shortcut | Action |
 |---|---|
-| `Mod+S` | Save immediately, instead of waiting for blur/the 3s debounce |
+| `Mod+S` | Task description: save immediately, instead of waiting for blur. Document: save and stay in the editor (Update saves and closes it) |
 
-Handled locally by each BlockNote editor's own `onKeyDown` — not part of
-`matchShortcut`/`provider.tsx` — since it only makes sense while focus is
-inside one of them:
+Not part of `matchShortcut`/`provider.tsx`, since it only makes sense while
+one of them is being edited:
 
 - `components/projects/interactions/task-detail/description-section.tsx` —
   task description. Calls the same `save()` already used by
   `onBlur`; a no-op if there's nothing pending (`pendingRef.current`).
-- `components/projects/docs/doc-editor.tsx` — project docs. Pre-existing;
-  also duplicated as a `window` keydown listener in the `$docId.tsx` route
-  (not cleaned up here, out of scope for the description-editor addition).
+- `components/projects/docs/document-pane.tsx` — project docs, as a `window`
+  keydown listener. It does nothing while a document is only being read.
 
 Both editors are `contentEditable`, so the global listener's
 `isTypingTarget` guard (see "Event handling rules" below) already skips

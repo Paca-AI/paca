@@ -1167,6 +1167,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "Edit",
+			"update": "Update",
+			"close": "Close",
+			"discardDescription": "Changes made since the last update will not be saved. If others are editing with you, your text stays in their editor.",
 			"unsaved": "Unsaved",
 			"saving": "Saving…",
 			"saved": "Saved",

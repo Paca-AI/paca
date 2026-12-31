@@ -609,8 +609,8 @@ describe("external writes (agent / REST) into a live room", () => {
 
 	test("drops the room when the stored content changes after every editor left", async () => {
 		const { hub, sent } = await liveRoom();
-		hub.leave("s1", ref);
-		hub.leave("s2", ref);
+		hub.leaveAll("s1");
+		hub.leaveAll("s2");
 		expect(hub.roomCount).toBe(1); // still in its grace period
 
 		const written = [para("a", "alpha"), para("b", "bravo by agent")];
@@ -662,7 +662,7 @@ describe("external writes (agent / REST) into a live room", () => {
 			event(stored, [para("a", "alpha"), para("b", "bravo by agent")]),
 		);
 		await tick();
-		t.hub.leave("s1", ref);
+		t.hub.leaveAll("s1");
 		release();
 		await merged;
 		expect(t.hub.roomCount).toBe(0);
@@ -682,7 +682,7 @@ describe("external writes (agent / REST) into a live room", () => {
 		await t.hub.join("s1", { userId: "u1", rawToken: "t" }, ref);
 		t.hub.update("s1", ref, Y.encodeStateAsUpdate(seedDoc));
 		await tick();
-		t.hub.leave("s1", ref);
+		t.hub.leaveAll("s1");
 		const old = roomsOf(t.hub).get(`collab:${P}:doc:${D}`) as {
 			destroyTimer?: unknown;
 		};
@@ -706,6 +706,27 @@ describe("external writes (agent / REST) into a live room", () => {
 		expect(fresh).not.toBe(old);
 		// The dropped room's grace timer was cleared with it.
 		expect(old.destroyTimer).toBeUndefined();
+	});
+
+	test("drops a doc's room at once when its last editor closes it", async () => {
+		const { hub } = await liveRoom();
+		hub.leave("s1", ref);
+		expect(hub.roomCount).toBe(1);
+		hub.leave("s2", ref);
+		expect(hub.roomCount).toBe(0);
+
+		// Text that was discarded is not handed to the next editor.
+		const next = await hub.join("s3", { userId: "u3", rawToken: "t" }, ref);
+		expect(next.ok && next.seed).toBe(true);
+	});
+
+	test("keeps a task description's room for a while after its last editor leaves", async () => {
+		const { hub } = setup();
+		const task = { ...ref, kind: "task" as const };
+		await hub.join("s1", viewer, task);
+		hub.leave("s1", task);
+		expect(hub.roomCount).toBe(1);
+		hub.close();
 	});
 
 	test("never drops a room that has editors", async () => {

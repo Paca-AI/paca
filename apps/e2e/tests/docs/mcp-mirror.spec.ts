@@ -20,6 +20,7 @@ import {
 	authRequest,
 	BASE_URL,
 	createProject,
+	editDocument,
 	newRunId,
 	signIn,
 } from "../helpers/e2e-api";
@@ -156,8 +157,8 @@ test.describe("MCP mirror", () => {
 			// 2. A person edits paragraph 1 in the web editor and saves.
 			await signIn(page);
 			await page.goto(`${BASE_URL}/projects/${projectId}/docs/${docId}`);
-			const editor = page.locator('[contenteditable="true"]').last();
-			await expect(editor).toBeVisible({ timeout: 10_000 });
+			await editDocument(page);
+			const editor = page.locator(".bn-editor").first();
 			await editor.getByText("Paragraph one.", { exact: true }).click();
 			await page.keyboard.press("End");
 			await page.keyboard.type(" Edited in the browser.");
@@ -167,22 +168,6 @@ test.describe("MCP mirror", () => {
 					timeout: 10_000,
 				})
 				.toContain("Edited in the browser.");
-			// Leave the editor, so no later autosave changes the document
-			// after the reference below is read.
-			await page.goto(`${BASE_URL}/projects/${projectId}`);
-			// A save on leaving may still land: wait until two reads agree.
-			let seen = "";
-			await expect
-				.poll(
-					async () => {
-						const now = JSON.stringify(await readBlocks());
-						const same = now === seen;
-						seen = now;
-						return same;
-					},
-					{ timeout: 10_000, intervals: [500] },
-				)
-				.toBe(true);
 			// What the browser's save stored: the reference for the blocks the
 			// mirror edit must leave alone.
 			const browserBlocks = await readBlocks();

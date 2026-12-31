@@ -4,7 +4,7 @@
 // The document title is breadcrumb text in the page header (renamed from the sidebar), the
 // comment composer is a BlockNote editor, and history lives in the activity feed.
 
-import { ensureLoginForm } from '../helpers/e2e-api';
+import { editDocument, ensureLoginForm } from '../helpers/e2e-api';
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost';
@@ -416,13 +416,98 @@ test.describe('Document editor', () => {
     await cleanupTestProjects(request);
   });
 
-  test('Editor loads existing document content', async ({ page }) => {
+  const editor = (page: Page) => page.locator('.bn-editor').first();
+  const typeAtEnd = async (page: Page, text: string) => {
+    await editor(page).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(text);
+  };
+  const storedContent = async (page: Page) => {
+    const resp = await page.request.get(`${BASE_URL}/api/v1/projects/${projectId}/docs/${doc.id}`);
+    return JSON.stringify((await resp.json()).data.content);
+  };
+
+  test('A document opens for reading', async ({ page }) => {
     await signIn(page);
     await page.goto(`${BASE_URL}/projects/${projectId}/docs/${doc.id}`);
 
-    // The document heading and the BlockNote contenteditable area should be visible
     await expect(docTitle(page, 'E2E_EDITOR_DOC')).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('[contenteditable="true"]').last()).toBeVisible({ timeout: 10_000 });
+    await expect(editor(page)).toContainText('Version 1', { timeout: 10_000 });
+    await expect(editor(page)).toHaveAttribute('contenteditable', 'false');
+    await expect(page.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0);
+  });
+
+  test('Nothing is saved until Update is chosen', async ({ page }) => {
+    await signIn(page);
+    await page.goto(`${BASE_URL}/projects/${projectId}/docs/${doc.id}`);
+    await editDocument(page);
+    await typeAtEnd(page, ' and more');
+    // Leave the text field, and wait well past the few seconds after which
+    // documents used to be saved by themselves.
+    await page.getByRole('button', { name: 'Comments & activity' }).click();
+    await page.waitForTimeout(5_000);
+    await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
+    expect(await storedContent(page)).not.toContain('and more');
+
+    await page.getByRole('button', { name: 'Update', exact: true }).click();
+    await expect(editor(page)).toHaveAttribute('contenteditable', 'false', { timeout: 10_000 });
+    await expect(editor(page)).toContainText('and more');
+    expect(await storedContent(page)).toContain('and more');
+  });
+
+  test('Leaving with unsaved text asks first, and discarded text stays gone', async ({ page }) => {
+    const url = `${BASE_URL}/projects/${projectId}/docs/${doc.id}`;
+    const dialog = page.getByRole('alertdialog');
+    await signIn(page);
+    await navigateToDocsPage(page, projectId);
+    await page.getByRole('button', { name: 'E2E_EDITOR_DOC', exact: true }).click();
+    // On mobile the sidebar sheet remains open after navigation; close it first.
+    await closeSidebarIfOpen(page);
+    await expect(page).toHaveURL(url);
+    await editDocument(page);
+    await typeAtEnd(page, ' thrown away');
+
+    // 1. A navigation inside the app is held back
+    await page.goBack();
+    await expect(dialog).toContainText('Discard unsaved changes?');
+    await dialog.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(page).toHaveURL(url);
+    await expect(editor(page)).toContainText('thrown away');
+
+    // 2. Close asks too; discarding goes back to the stored text
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Discard' }).click();
+    await expect(editor(page)).toHaveAttribute('contenteditable', 'false');
+    await expect(editor(page)).toContainText('Version 1');
+
+    // 3. Editing again starts from the stored text, not from the discarded one
+    await editDocument(page);
+    await expect(editor(page)).toContainText('Version 1');
+    await expect(editor(page)).not.toContainText('thrown away');
+    await expect(page.getByText('Unsaved', { exact: true })).toHaveCount(0);
+  });
+
+  test('Text that was not saved is still there after a reload', async ({ page }) => {
+    await signIn(page);
+    await page.goto(`${BASE_URL}/projects/${projectId}/docs/${doc.id}`);
+    await editDocument(page);
+    await typeAtEnd(page, ' before the reload');
+    // The browser asks before the page goes away; the person reloads anyway.
+    let asked = false;
+    page.on('dialog', async (dialog) => {
+      asked = dialog.type() === 'beforeunload';
+      await dialog.accept();
+    });
+    await page.reload();
+    expect(asked).toBe(true);
+    await expect(editor(page)).toContainText('Version 1');
+    await expect(editor(page)).not.toContainText('before the reload');
+
+    await editDocument(page);
+    await expect(editor(page)).toContainText('before the reload');
+    await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Update', exact: true }).click();
+    await expect.poll(() => storedContent(page)).toContain('before the reload');
   });
 
   test('Copy link copies the address of the document', async ({ page, context, browserName }) => {
@@ -446,35 +531,31 @@ test.describe('Document editor', () => {
     await signIn(page);
     await page.goto(`${BASE_URL}/projects/${projectId}/docs/${doc.id}`);
 
-    // The editor is the last contenteditable element (title is the first)
-    const editor = page.locator('[contenteditable="true"]').last();
-    await expect(editor).toBeVisible({ timeout: 10_000 });
-
     // 1. Click into editor and type new content
-    await editor.click();
+    await editDocument(page);
+    await editor(page).click();
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.keyboard.type('Hello World');
 
     // Verify
-    await expect(editor.getByText('Hello World')).toBeVisible({ timeout: 8_000 });
+    await expect(editor(page).getByText('Hello World')).toBeVisible({ timeout: 8_000 });
   });
 
   test('Saving updated content creates a new snapshot', async ({ page }) => {
     await signIn(page);
     await page.goto(`${BASE_URL}/projects/${projectId}/docs/${doc.id}`);
 
-    const editor = page.locator('[contenteditable="true"]').last();
-    await expect(editor).toBeVisible({ timeout: 10_000 });
-
     // 1. Type new content to make the document dirty
-    await editor.click();
+    await editDocument(page);
+    await editor(page).click();
     await page.keyboard.press('Control+a');
     await page.keyboard.type('Version 2');
 
-    // 2. Save with Ctrl+S and wait for the "Saved" indicator
+    // 2. Save with Ctrl+S, which stays in the editor, and wait for "Saved"
     await page.keyboard.press('Control+s');
-    await expect(page.getByText(/saved/i)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(editor(page)).toHaveAttribute('contenteditable', 'true');
 
     // Verify snapshot was created via API
     const snaps = await listSnapshots(page.request, projectId, doc.id);

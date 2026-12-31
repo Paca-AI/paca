@@ -1167,6 +1167,10 @@
 				"title": "Nincs jogosultsága a dokumentum megtekintéséhez",
 				"description": "Kérjen docs.read jogosultságot a projekt egyik adminisztrátorától."
 			},
+			"edit": "Szerkesztés",
+			"update": "Frissítés",
+			"close": "Bezárás",
+			"discardDescription": "A legutóbbi frissítés óta végzett módosítások nem lesznek mentve. Ha mások is szerkesztik veled együtt, a szöveged megmarad az ő szerkesztőjükben.",
 			"unsaved": "Nincs mentve",
 			"saving": "Mentés…",
 			"saved": "Mentve",

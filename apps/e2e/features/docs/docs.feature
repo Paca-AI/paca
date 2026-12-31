@@ -94,10 +94,34 @@ Feature: Documentation
       And the user has navigated to the Docs page of "E2E_DOCS_EDITOR"
       And a document named "E2E_EDITOR_DOC" exists in the project
 
-    Scenario: Editor loads existing document content
+    Scenario: A document opens for reading
       When the user opens the document "E2E_EDITOR_DOC"
-      Then the BlockNote editor should be visible
-      And the document title should be displayed in the page header
+      Then its content and title should be displayed
+      And the editor should not accept text until the user clicks "Edit"
+
+    Scenario: Nothing is saved until Update is chosen
+      Given the user is editing the document "E2E_EDITOR_DOC"
+      When the user adds text and leaves the text field
+      Then the document should be marked "Unsaved"
+      And the stored content should not have the added text
+      When the user clicks "Update"
+      Then the document should be shown for reading with the added text
+      And the stored content should have it too
+
+    Scenario: Leaving with unsaved text asks first, and discarded text stays gone
+      Given the user has typed into the document "E2E_EDITOR_DOC" without saving
+      When the user goes back to the previous page
+      Then the user should be asked whether to discard the changes
+      When the user keeps editing, clicks "Close" and discards the changes
+      Then the stored content should be displayed
+      And editing again should start from the stored content
+
+    Scenario: Text that was not saved is still there after a reload
+      Given the user has typed into the document "E2E_EDITOR_DOC" without saving
+      When the user reloads the page although the browser asks
+      Then the stored content should be displayed
+      When the user clicks "Edit"
+      Then the typed text should be back, marked "Unsaved"
 
     Scenario: Copy link copies the address of the document
       When the user opens the document "E2E_EDITOR_DOC"

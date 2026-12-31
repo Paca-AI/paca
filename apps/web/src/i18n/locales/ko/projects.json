@@ -1166,6 +1166,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "편집",
+			"update": "업데이트",
+			"close": "닫기",
+			"discardDescription": "마지막 업데이트 이후의 변경 사항은 저장되지 않습니다. 다른 사람이 함께 편집 중이면 입력한 내용이 그 사람의 편집기에 남습니다.",
 			"unsaved": "저장되지 않음",
 			"saving": "저장 중…",
 			"saved": "저장됨",

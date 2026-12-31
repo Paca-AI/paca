@@ -58,7 +58,12 @@ function renderView() {
 	});
 	return render(
 		<QueryClientProvider client={client}>
-			<NoteView projectId="p1" viewId="v1" headerSlot={slot} />
+			<NoteView
+				projectId="p1"
+				viewId="v1"
+				headerSlot={slot}
+				leaveRef={{ current: null }}
+			/>
 		</QueryClientProvider>,
 	);
 }

@@ -9,6 +9,7 @@ import {
 	useEffect,
 	useImperativeHandle,
 	useRef,
+	useState,
 } from "react";
 import { createAnnotationPasteHandler } from "@/components/shared/blocknote-annotation-paste-handler";
 import { CustomSideMenu } from "@/components/shared/blocknote-custom-side-menu";
@@ -19,15 +20,16 @@ import {
 } from "@/components/shared/comment-blocknote";
 import { MentionSuggestionMenus } from "@/components/shared/mention-suggestion-menus";
 import { useCollabSession } from "@/hooks/use-collab-session";
-import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import { useThemeMode } from "@/hooks/use-theme-mode";
 import {
 	type CollabSession,
 	type CollabStatus,
+	isCollabDocEmpty,
 	seedCollabDoc,
 } from "@/lib/collab-session";
 import { getDocFileDownloadURL, uploadDocFile } from "@/lib/doc-api";
 import { cleanBlocks, isRemoteOnlyChange } from "@/lib/utils";
+import { roomIsSaved } from "./doc-save";
 
 /** Custom URI scheme used to store doc file references in the block content. */
 const DOC_FILE_SCHEME = "docfile://";
@@ -40,9 +42,12 @@ interface DocEditorProps {
 	content?: unknown[] | null;
 	/** Whether the editor is interactive. */
 	editable?: boolean;
-	/** Called when unsaved-changes status changes. */
-	onDirtyChange?: (dirty: boolean) => void;
-	/** Called when content is saved (debounced, blur, or Ctrl+S). Receives the new block array (null = empty). */
+	/** Whether to put the caret in the editor once it is ready. */
+	autoFocus?: boolean;
+	/** Called on every edit made here, and when the editor opens on text that
+	 *  was left unsaved. */
+	onEdit?: () => void;
+	/** Called by `save` when there is something to save. Receives the new block array (null = empty). */
 	onSave?: (blocks: unknown[] | null) => void;
 	/** Project ID — required for file uploads. */
 	projectId?: string;
@@ -51,7 +56,9 @@ interface DocEditorProps {
 }
 
 export interface DocEditorHandle {
-	save: () => void;
+	/** Hands what is not saved yet to onSave. Nothing is ever saved without
+	 *  this. False when there is nothing to save. */
+	save: () => boolean;
 	/** What the editor holds now, as a save would send it (null = empty). */
 	blocks: () => unknown[] | null;
 	/** Tells the other browsers in the room which content hash this one just
@@ -109,7 +116,8 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 		{
 			content,
 			editable: editableProp = true,
-			onDirtyChange,
+			autoFocus,
+			onEdit,
 			onSave,
 			projectId,
 			docId,
@@ -118,15 +126,36 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 		},
 		ref,
 	) {
+		// The room gets the stored text a moment after the editor opens. Text
+		// typed before that would take its place, so typing has to wait for it.
+		const [filled, setFilled] = useState(
+			() =>
+				!collab ||
+				!isCollabDocEmpty(collab) ||
+				trimTrailingContent(normalizeBlockContent(content ?? null)).length ===
+					0,
+		);
+		useEffect(() => {
+			if (!collab || filled) return;
+			const check = () => {
+				if (!isCollabDocEmpty(collab)) setFilled(true);
+			};
+			check();
+			collab.doc.on("update", check);
+			return () => collab.doc.off("update", check);
+		}, [collab, filled]);
+
 		// A revoked session must stop accepting edits: they would never sync.
-		const editable = editableProp && collabStatus !== "lost";
+		const editable = editableProp && filled && collabStatus !== "lost";
 		const { resolvedMode } = useThemeMode();
 
 		const lastSavedRef = useRef<string | null>(null);
 		const initializedRef = useRef(false);
 		const localSaveRef = useRef(false);
 		const readyRef = useRef(false);
-		const dirtyRef = useRef(false);
+		// Whether the text may differ from the stored one: edited here, or by
+		// someone else in the room, since the last save.
+		const changedRef = useRef(false);
 		// True while the stored content is being written into the shared doc.
 		const seedingRef = useRef(false);
 		// Whether the component is mounted. A ref flag rather than cancelling
@@ -212,8 +241,16 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 				if (initializedRef.current) return;
 				initializedRef.current = true;
 				lastSavedRef.current = normalizedStr;
-				dirtyRef.current = false;
 				readyRef.current = false;
+				if (!isCollabDocEmpty(collab)) {
+					// The room may hold text nobody saved: from the people in it, or
+					// from this person before a page reload. Alone in the room, it is
+					// theirs to save.
+					changedRef.current = !roomIsSaved(collab.doc, displayBlocks);
+					if (changedRef.current && collab.awareness.getStates().size <= 1) {
+						onEdit?.();
+					}
+				}
 				if (displayBlocks.length > 0) {
 					// Runs now when this client was picked to seed, or later if
 					// the picked client left or stalled and the grant moves here.
@@ -244,16 +281,19 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 			if (initializedRef.current && localSaveRef.current) {
 				localSaveRef.current = false;
 				lastSavedRef.current = normalizedStr;
-				dirtyRef.current = false;
 				return;
 			}
 
-			if (initializedRef.current && normalizedStr === lastSavedRef.current)
+			// Never replace text that is not saved. If someone else saved
+			// meanwhile, saving it reports the conflict (see doc-save.ts).
+			if (
+				initializedRef.current &&
+				(changedRef.current || normalizedStr === lastSavedRef.current)
+			)
 				return;
 			initializedRef.current = true;
 			lastSavedRef.current = normalizedStr;
 			readyRef.current = false;
-			dirtyRef.current = false;
 
 			editor.replaceBlocks(
 				editor.document,
@@ -262,7 +302,12 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 			queueMicrotask(() => {
 				readyRef.current = true;
 			});
-		}, [content, editor, collab]);
+		}, [content, editor, collab, onEdit]);
+
+		// biome-ignore lint/correctness/useExhaustiveDependencies: once, when the editor is ready
+		useEffect(() => {
+			if (autoFocus && filled) editor.focus();
+		}, [filled]);
 
 		const currentBlocks = useCallback((): unknown[] | null => {
 			const blocks = trimTrailingContent(editor.document as unknown[]);
@@ -271,20 +316,16 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 		}, [editor]);
 
 		const save = useCallback(() => {
-			if (!editable || !dirtyRef.current) return;
+			if (!changedRef.current) return false;
+			changedRef.current = false;
 			const cleanedValue = currentBlocks();
 			const valueStr = cleanedValue ? JSON.stringify(cleanedValue) : null;
-			if (valueStr !== lastSavedRef.current) {
-				lastSavedRef.current = valueStr;
-				localSaveRef.current = true;
-				dirtyRef.current = false;
-				onDirtyChange?.(false);
-				onSave?.(cleanedValue);
-			} else {
-				dirtyRef.current = false;
-				onDirtyChange?.(false);
-			}
-		}, [editable, currentBlocks, onSave, onDirtyChange]);
+			if (valueStr === lastSavedRef.current) return false;
+			lastSavedRef.current = valueStr;
+			localSaveRef.current = true;
+			onSave?.(cleanedValue);
+			return true;
+		}, [currentBlocks, onSave]);
 
 		useImperativeHandle(
 			ref,
@@ -294,6 +335,7 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 				saveFailed: () => {
 					lastSavedRef.current = UNSAVED;
 					localSaveRef.current = false;
+					changedRef.current = true;
 				},
 				announceSaved: (hash) => {
 					if (hash) collab?.awareness.setLocalStateField("saved", hash);
@@ -307,37 +349,22 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 			[save, currentBlocks, collab],
 		);
 
-		const debouncedSave = useDebouncedCallback(save, 3000);
-
 		const handleChange = useCallback(
 			(_editor: unknown, ctx?: Parameters<typeof isRemoteOnlyChange>[0]) => {
 				if (!editable || !readyRef.current || seedingRef.current) return;
-				// A peer's edit is saved by that peer, not by every open editor.
+				changedRef.current = true;
+				// A peer's edit is theirs to save, though whoever saves first saves
+				// everyone's text.
 				if (collab && isRemoteOnlyChange(ctx)) return;
-				dirtyRef.current = true;
-				onDirtyChange?.(true);
-				debouncedSave();
+				onEdit?.();
 			},
-			[editable, collab, debouncedSave, onDirtyChange],
-		);
-
-		const handleKeyDown = useCallback(
-			(e: React.KeyboardEvent<HTMLDivElement>) => {
-				if ((e.ctrlKey || e.metaKey) && e.key === "s") {
-					e.preventDefault();
-					save();
-				}
-			},
-			[save],
+			[editable, collab, onEdit],
 		);
 
 		return (
-			// biome-ignore lint/a11y/noStaticElementInteractions: wrapper captures keydown from BlockNote rich-text editor
 			<div
 				data-testid="blocknote-editor"
 				className="rounded-xl border border-border/50 bg-card/50 hover:border-border/50 transition-all duration-200 overflow-hidden [&_.bn-editor]:min-h-80 [&_.bn-editor]:py-4 [&_.bn-editor]:px-6 [&_.bn-editor]:text-sm [&_.bn-editor]:leading-relaxed"
-				onBlur={save}
-				onKeyDown={handleKeyDown}
 			>
 				<BlockNoteView
 					editor={editor}

@@ -1166,6 +1166,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "編集",
+			"update": "更新",
+			"close": "閉じる",
+			"discardDescription": "前回の更新以降の変更は保存されません。ほかの人が一緒に編集している場合、入力した内容はその人のエディターに残ります。",
 			"unsaved": "未保存",
 			"saving": "保存中…",
 			"saved": "保存しました",

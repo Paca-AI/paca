@@ -28,17 +28,17 @@ Feature: Managed document copies
       Then the banner says the copy is locked
       And the editor is read-only
       When the user clicks "Unlock"
-      Then the editor accepts edits without a page reload
+      Then the document can be edited without a page reload
       And a saved edit reaches the server
 
     Scenario: Locking a document that is open stops further edits
-      Given an unlocked managed copy is open in two browsers
-      When one of them clicks "Lock"
+      Given an unlocked managed copy is open in one browser and edited in another
+      When the first one clicks "Lock"
       Then the editor is read-only in both browsers
       When the copy is pushed again while it is locked
       Then both browsers show the pushed content
       When one of them clicks "Unlock"
-      Then both browsers show the stored content and edit it together again
+      Then both browsers show the stored content and can edit it together
 
     Scenario: A save that races a lock is dropped and not retried
       Given an unlocked managed copy is open with an unsaved edit
@@ -47,11 +47,11 @@ Feature: Managed document copies
       And the editor is read-only and shows the stored content
       And the save is not sent again
 
-    Scenario: Locking with an unsaved edit takes one click and keeps the edit
-      Given an unlocked managed copy is open with an unsaved edit
-      When the user clicks "Lock"
-      Then the edit is saved before the lock is sent
-      And the banner says the copy is locked
+    Scenario: Lock is offered once the document is no longer being edited
+      Given the user is editing an unlocked managed copy
+      Then "Lock" is not offered
+      When the user types, clicks "Update" and then "Lock"
+      Then the banner says the copy is locked
       And the stored document contains the edit
 
     Scenario: A locked managed copy offers no Revert in its activity

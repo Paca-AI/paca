@@ -1201,6 +1201,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "Редактировать",
+			"update": "Обновить",
+			"close": "Закрыть",
+			"discardDescription": "Изменения, внесённые после последнего обновления, не сохранятся. Если документ вместе с вами редактирует кто-то ещё, ваш текст останется в его редакторе.",
 			"unsaved": "Не сохранено",
 			"saving": "Сохранение…",
 			"saved": "Сохранено",

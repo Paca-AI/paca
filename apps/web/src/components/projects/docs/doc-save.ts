@@ -1,7 +1,9 @@
 import { BlockNoteEditor } from "@blocknote/core";
 import { blocksToYDoc, yDocToBlocks } from "@blocknote/core/yjs";
+import type * as Y from "yjs";
 import { customSchema } from "@/components/shared/blocknote-schema";
 import { getHttpStatus } from "@/lib/api-error";
+import { COLLAB_FRAGMENT } from "@/lib/collab-session";
 import type { Document } from "@/lib/doc-api";
 
 /** Saves of one change to try before reporting a conflict. */
@@ -62,6 +64,18 @@ function blockKeys(blocks: Blocks | undefined): string[] {
 		return keys;
 	} finally {
 		doc.destroy();
+	}
+}
+
+/** Whether a live room holds just the stored content, that is, nothing that
+ *  is not saved. False when either cannot be read. */
+export function roomIsSaved(room: Y.Doc, stored: Blocks): boolean {
+	try {
+		canonEditor ??= makeEditor();
+		const live = yDocToBlocks(canonEditor, room, COLLAB_FRAGMENT);
+		return blockKeys(live).join("\n") === blockKeys(stored).join("\n");
+	} catch {
+		return false;
 	}
 }
 
