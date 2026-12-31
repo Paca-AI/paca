@@ -270,6 +270,18 @@ test.describe("Mentions written as plain text become mention badges", () => {
 		expect(plainText(comment.content)).toContain("@nobody_here");
 	});
 
+	test("A task reference after a username stays plain text", async ({
+		request,
+	}) => {
+		const admin = await me(request);
+		const suffix = ` see #Login (id: ${task.id})`;
+		await postComment(request, task, [paragraph(text(`@admin${suffix}`))]);
+
+		const [comment] = await listComments(request, task);
+		expect(mentions(comment.content).map((m) => m.props.id)).toEqual([admin.id]);
+		expect(plainText(comment.content)).toBe(suffix);
+	});
+
 	test('"@Name (id: ...)" in a task comment becomes a mention', async ({
 		request,
 	}) => {

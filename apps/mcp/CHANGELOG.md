@@ -15,6 +15,7 @@ The package version follows the main Paca repository release and is published on
 - A locked managed copy can be unlocked or edited (a push, or an update with `source_locked: false`) only by the account that locked it or a role with `docs:lock`. Anyone else gets a 403 `DOC_LOCK_FORBIDDEN` whose details name the locker (`locked_by`); naming the same `source.repository` is no longer enough on its own, and existing locks were assigned to the document's last editor ([#967](https://github.com/Paca-AI/paca/issues/967)).
 
 ### Fixed
+- `@username` in a comment is a mention again when a task, document or comment reference follows it, as in `@admin see #Login (id: ...)`. `@Name (id: ...)` also works for a name with parentheses.
 - An ID in a tool argument is now encoded as one segment of the API path, and `.`, `..` and empty values are refused. Before, a value such as `../..` or one containing `?` or `#` sent the request, with the API key, to a different route.
 - Tasks, documents and comments with a mention, a task reference or a document reference inside a table cell can be read and edited. Every tool that shows the text (`get_task`, `list_tasks`, `read_doc`, `edit_doc`, `pull` and others) failed on them with `node type teamMention not found in schema`.
 - `update_automation` can now pause an automation and `get_automation` can list paused automations. Use `status: "inactive"` for both and `status: "active"` to resume or list active automations. Both tools now reject `draft` and `archived`, which the API does not support.

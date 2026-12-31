@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -273,10 +275,11 @@ func (m membersWithList) ListAllMembers(context.Context, uuid.UUID) ([]*projectd
 func TestAddComment_LinksPlainTextMentions(t *testing.T) {
 	agentID, userID, memberID := uuid.New(), uuid.New(), uuid.New()
 	svc := activitysvc.New(activitysvc.NewMemoryRepository(), membersWithList{list: []*projectdom.ProjectMember{
-		{ID: memberID, AccountID: agentID, MemberType: "agent", AgentID: &agentID, Username: "claude4", FullName: "Claude Agent 4"},
+		{ID: memberID, AccountID: agentID, MemberType: "agent", AgentID: &agentID, Username: "claude4", FullName: "Assistant (QA)"},
 		{ID: uuid.New(), AccountID: userID, UserID: userID, MemberType: "human", Username: "admin", FullName: "Admin"},
 	}}, nil)
-	text := `@Claude Agent 4 (id: ` + memberID.String() + `) hi @admin. mail a@admin.com @nobody`
+	suffix := ". see #Login (id: " + uuid.New().String() + ") mail a@admin.com @nobody"
+	text := `@Assistant (QA) (id: ` + memberID.String() + `) hi @admin` + suffix
 	raw, _ := json.Marshal([]any{map[string]any{"type": "paragraph", "content": []any{map[string]any{"type": "text", "text": text, "styles": map[string]any{}}}}})
 
 	a, _, err := svc.AddComment(context.Background(), testKind, activitysvc.CommentInput{
@@ -296,13 +299,13 @@ func TestAddComment_LinksPlainTextMentions(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := blocks[0].Content
-	if len(c) != 4 || c[0].Type != "teamMention" || c[0].Props["id"] != agentID.String() || c[0].Props["name"] != "Claude Agent 4" {
+	if len(c) != 4 || c[0].Type != "teamMention" || c[0].Props["id"] != agentID.String() || c[0].Props["name"] != "Assistant (QA)" {
 		t.Fatalf("agent mention not linked by agent id: %+v", c)
 	}
 	if c[1].Text != " hi " || c[2].Type != "teamMention" || c[2].Props["id"] != userID.String() {
 		t.Fatalf("user mention not linked: %+v", c)
 	}
-	if c[3].Text != ". mail a@admin.com @nobody" {
+	if c[3].Text != suffix {
 		t.Fatalf("unknown/e-mail text altered: %q", c[3].Text)
 	}
 }
@@ -354,5 +357,35 @@ func TestAddComment_LinkMentionsIgnoresNilUUIDAndHonorsCodeBool(t *testing.T) {
 	}
 	if c[2].Type != "text" || c[2].Text != " @admin" {
 		t.Fatalf("code:true mention must stay plain text, got %+v", c[2])
+	}
+}
+
+// A task, document or comment reference after a username has an id of its own, which isn't the member's.
+func TestAddComment_LinksUsernameBeforeReference(t *testing.T) {
+	userID := uuid.New()
+	svc := activitysvc.New(activitysvc.NewMemoryRepository(), membersWithList{list: []*projectdom.ProjectMember{
+		{ID: uuid.New(), AccountID: userID, UserID: userID, MemberType: "human", Username: "admin", FullName: "Admin"},
+	}}, nil)
+	for _, tc := range []struct {
+		text  string
+		links bool
+	}{
+		{"@admin see #Login (id: %s)", true},
+		{"@admin see 📄 Setup (id: %s)", true},
+		{"@admin see [Comment reference (id: %s)]", true},
+		{"@admin Smith (id: %s) is nobody here", false},
+	} {
+		text := fmt.Sprintf(tc.text, uuid.New())
+		raw, _ := json.Marshal([]any{map[string]any{"type": "paragraph", "content": []any{map[string]any{"type": "text", "text": text, "styles": map[string]any{}}}}})
+		a, _, err := svc.AddComment(context.Background(), testKind, activitysvc.CommentInput{
+			ProjectID: uuid.New(), EntityID: uuid.New(), ActorID: uuid.New(), Content: raw,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		linked := strings.Contains(string(a.Content), "teamMention") && strings.Contains(string(a.Content), userID.String())
+		if linked != tc.links {
+			t.Errorf("%q: linked %t, stored %s", text, linked, a.Content)
+		}
 	}
 }
