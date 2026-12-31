@@ -41,6 +41,8 @@
   ·
   <a href="#mcp-server--connect-any-ai-agent-to-paca">MCP Server</a>
   ·
+  <a href="#paca--the-command-line">CLI</a>
+  ·
   <a href="#paca-skills--claude-code-gemini-cli-cursor-and-more">Paca Skills</a>
   ·
   <a href="docs/architecture/overview.md">Architecture</a>
@@ -153,6 +155,24 @@ Plan  →  Act  →  Check  →  Adapt
 | **Act** | Sprint is live. Humans and AI agents pull tasks from the board, execute, and post updates. |
 | **Check** | QA agents run automated verification. Humans review AI output. The board reflects reality. |
 | **Adapt** | Data from the sprint informs the next cycle. The team — human and AI — retrospects together. |
+
+---
+
+## What's New in v0.25.0
+
+**The `paca` command line.** Work with projects, tasks and documents from a terminal or a script, on Linux, macOS and Windows.
+
+- **Sign in through the browser** — OAuth sign-in with nothing to copy, or an API key for scripts and CI.
+- **The whole workspace from your shell** — tasks, sprints, documents, files, automations, agents and administration, with `--json` output and `paca api` for any endpoint.
+- **MCP with no API key to paste** — `claude mcp add paca -- paca mcp` uses your CLI sign-in.
+- **Run your own coding agent** — the ACP bridge is now part of the CLI (`paca agent bridge`) and replaces `paca-acp-bridge`, which keeps working as a link to `paca`.
+
+```bash
+curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install-cli.sh | bash
+paca auth login --server https://your-paca-instance.example.com
+```
+
+See [apps/cli/README.md](apps/cli/README.md).
 
 ---
 
@@ -281,6 +301,7 @@ Plan  →  Act  →  Check  →  Adapt
 - **BDD Collaboration** — Gherkin scenario editor co-authored by POs, BAs, and AI agents
 - **System Design Documents (SDD)** — living architecture docs that keep AI agents contextually grounded
 - **MCP Server** — connect Claude, custom agents, or any MCP-compatible tool directly into Paca's data layer, locally with `npx` or remotely at `https://<your-host>/mcp` (Claude connectors and Claude Code sign in through Paca)
+- **`paca` command line** — projects, tasks and documents from a terminal or a script, and your own coding agent through `paca agent bridge`
 - **Claude Code skill** — `/paca` slash command for Claude Code; manage tasks, docs, and sprints in plain English without leaving your editor
 - **Real-time updates** — Socket.IO delivery; everyone sees changes the moment they happen
 - **OpenHands-powered agents** — AI agents run on the [OpenHands](https://github.com/All-Hands-AI/OpenHands) SDK; each agent executes inside its own isolated sandbox container so your host environment is never touched
