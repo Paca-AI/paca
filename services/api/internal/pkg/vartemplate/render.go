@@ -7,6 +7,7 @@
 package vartemplate
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 )
@@ -72,4 +73,40 @@ func RenderEscaped(tmpl string, vars map[string]string, escape func(string) stri
 // erroring because one variable happened to contain a newline.
 func StripNewlines(s string) string {
 	return strings.NewReplacer("\r", "", "\n", "").Replace(s)
+}
+
+// RenderBody escapes substitutions inside JSON strings. Bare placeholders
+// can stand for numbers or entire JSON values. Other bodies use plain text.
+func RenderBody(tmpl string, vars map[string]string) string {
+	if len(vars) == 0 || !json.Valid(placeholderPattern.ReplaceAll([]byte(tmpl), []byte("0"))) {
+		return Render(tmpl, vars)
+	}
+
+	var out strings.Builder
+	quoted := false
+	last := 0
+	for _, m := range placeholderPattern.FindAllStringSubmatchIndex(tmpl, -1) {
+		for i := last; i < m[0]; i++ {
+			switch tmpl[i] {
+			case '\\':
+				i++
+			case '"':
+				quoted = !quoted
+			}
+		}
+		out.WriteString(tmpl[last:m[0]])
+		value, ok := vars[tmpl[m[2]:m[3]]]
+		switch {
+		case !ok:
+			out.WriteString(tmpl[m[0]:m[1]])
+		case quoted:
+			encoded, _ := json.Marshal(value)
+			out.Write(encoded[1 : len(encoded)-1])
+		default:
+			out.WriteString(value)
+		}
+		last = m[1]
+	}
+	out.WriteString(tmpl[last:])
+	return out.String()
 }

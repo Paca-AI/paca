@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -2684,6 +2685,32 @@ func TestApplyUpdateTask_UnresolvedVariableLeftVerbatim(t *testing.T) {
 	}
 	if updater.lastInput.Title != "{{unknown.field}}" {
 		t.Fatalf("expected an unresolved placeholder to be left verbatim, got %q", updater.lastInput.Title)
+	}
+}
+
+func TestApplyCallAPI_RendersBodyVariables(t *testing.T) {
+	title := "Fix \"login\"\nC:\\work"
+	vars := map[string]string{"task.title": title, "task.points": "3", "task.data": `{"id":42}`}
+	for _, tc := range []struct{ template, want string }{
+		{`{"title":"{{task.title}}","points":{{task.points}}}`, `{"title":"Fix \"login\"\nC:\\work","points":3}`},
+		{`{"data":{{task.data}}}`, `{"data":{"id":42}}`},
+		{"Title: {{task.title}}", "Title: " + title},
+	} {
+		t.Run(tc.template, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				if err != nil || string(body) != tc.want {
+					t.Errorf("body = %q, err = %v, want %q", body, err, tc.want)
+				}
+			}))
+			defer server.Close()
+			c := newTestConsumer(&fakeTaskUpdater{})
+			c.httpClient = server.Client()
+			cfg := automationdom.ActionConfig{Method: "POST", URL: server.URL, Body: tc.template}
+			if _, _, err := c.applyCallAPI(context.Background(), cfg, vars); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }
 
