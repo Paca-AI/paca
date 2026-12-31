@@ -1,7 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { AlertCircle, Check, Download, MessageSquare } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	type ShouldBlockFn,
+	useBlocker,
+	useNavigate,
+} from "@tanstack/react-router";
+import {
+	AlertCircle,
+	Check,
+	Download,
+	Link2,
+	MessageSquare,
+	UserPlus,
+} from "lucide-react";
+import {
+	type RefObject,
+	useCallback,
+	useEffect,
+	useImperativeHandle,
+	useRef,
+	useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ReportIssueButton } from "@/components/report-issue-button";
@@ -10,16 +28,28 @@ import {
 	PathBreadcrumb,
 	type PathCrumb,
 } from "@/components/shared/path-breadcrumb";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import { getHttpStatus, isForbiddenError } from "@/lib/api-error";
+import { copyToClipboard } from "@/lib/clipboard";
 import {
 	type Document,
 	docFolderPathQueryOptions,
 	docQueryKeys,
 	docQueryOptions,
+	docUrl,
 	downloadDocMarkdown,
 	getDocument,
 	updateDocument,
@@ -29,6 +59,7 @@ import { notifyError } from "@/lib/notify";
 import { projectQueryOptions } from "@/lib/project-api";
 import { useCurrentContextStore } from "@/lib/shortcuts/current-context-store";
 import { cn } from "@/lib/utils";
+import { AskToCompleteDialog } from "./ask-to-complete-dialog";
 import { DocActivityPane } from "./doc-activity-pane";
 import { DocEditor, type DocEditorHandle } from "./doc-editor";
 import { isDocLockedError, markDocLocked } from "./doc-lock";
@@ -36,6 +67,14 @@ import { createDocSaver, DocConflictError } from "./doc-save";
 import { ManagedCopyBanner } from "./managed-copy-banner";
 
 type RightPanel = "activity" | null;
+
+type Saver = ReturnType<typeof createDocSaver>;
+
+/** Runs `leave` now, or once the person agreed to discard unsaved text. */
+export type LeaveDocument = (leave: () => void) => void;
+
+const leavesPage: ShouldBlockFn = ({ current, next }) =>
+	current.pathname !== next.pathname;
 
 interface DocumentPaneProps {
 	projectId: string;
@@ -45,18 +84,23 @@ interface DocumentPaneProps {
 	 *  and activity toggle are rendered into this element instead (nothing
 	 *  until it is non-null). Leave undefined for the pane's own header. */
 	headerSlot?: HTMLElement | null;
+	/** For a host that can close the pane without a navigation, which the pane
+	 *  cannot see coming: it must close it through this. */
+	leaveRef?: RefObject<LeaveDocument | null>;
 }
 
 /**
- * One document, open for reading and editing: its breadcrumb and save state,
- * the managed-copy banner, the BlockNote editor with live collaboration, and
- * the comments and activity pane. The docs route shows it for a document of
- * the docs tree, and a note view for its one document.
+ * One document: its breadcrumb and actions, the managed-copy banner, the
+ * BlockNote editor and the comments and activity pane. It opens for reading.
+ * Edit joins the live editing session, and nothing is saved until the person
+ * chooses Update; an empty document opens for editing. The docs route shows it
+ * for a document of the docs tree, and a note view for its one document.
  */
 export function DocumentPane({
 	projectId,
 	docId,
 	headerSlot,
+	leaveRef,
 }: DocumentPaneProps) {
 	const { t } = useTranslation("projects");
 	const navigate = useNavigate();
@@ -97,14 +141,24 @@ export function DocumentPane({
 	// since it was sent (then the text is still not saved).
 	const editsRef = useRef(0);
 	const editorRef = useRef<DocEditorHandle>(null);
-	// The content save still in flight, if any (never rejects).
-	const saveInFlightRef = useRef<Promise<void> | null>(null);
 	const docIdRef = useRef(docId);
 	docIdRef.current = docId;
 
 	// A locked managed copy is read-only here: it is edited in its repository.
 	const locked = !!doc?.source_locked;
 	const editable = canWrite && !locked;
+
+	// The document being edited, if any. By id, as the page is reused for other
+	// docs, which open for reading. It lasts until the person ends it, or a lock
+	// does: losing access or a failed refetch must not take unsaved text away.
+	const [session, setSession] = useState<{
+		docId: string;
+		saver: Saver;
+		/** Whether the person asked to edit, so the caret goes to the text. */
+		asked: boolean;
+	} | null>(null);
+	const editing = session?.docId === docId;
+	const unsaved = editing && dirty;
 
 	// Said once per lock: the realtime event and a refused save can both
 	// report the same lost edit.
@@ -134,8 +188,10 @@ export function DocumentPane({
 		if (locked && !wasLockedRef.current && dirtyRef.current) {
 			showEditNotSaved();
 		}
-		if (locked) setDirty(false);
-		else notSavedShownRef.current = false;
+		if (locked) {
+			setDirty(false);
+			setSession(null);
+		} else notSavedShownRef.current = false;
 		wasLockedRef.current = locked;
 	}, [locked, setDirty, showEditNotSaved]);
 
@@ -152,12 +208,10 @@ export function DocumentPane({
 	);
 
 	// Content saves go through If-Match (see doc-save.ts). The saver starts
-	// from the document as first loaded, not from a refetch: a collaborative
-	// editor ignores a refetch, so its hash would claim content the editor
+	// from the document as it was when editing began, not from a refetch: an
+	// open editor ignores a refetch, so its hash would claim content the editor
 	// never took in. Each save carries its own saver (the pane is reused for
 	// other docs), and the editor is only consulted while it shows that doc.
-	type Saver = ReturnType<typeof createDocSaver>;
-	const saversRef = useRef(new Map<string, Saver>());
 	const makeSaver = useCallback(
 		(d: Document): Saver => {
 			const id = d.id;
@@ -175,10 +229,27 @@ export function DocumentPane({
 		},
 		[projectId],
 	);
+	const startEditing = useCallback(
+		(d: Document, asked: boolean) => {
+			setDirty(false);
+			setSession({ docId: d.id, saver: makeSaver(d), asked });
+		},
+		[makeSaver, setDirty],
+	);
+	const stopEditing = useCallback(() => {
+		setDirty(false);
+		setSession(null);
+	}, [setDirty]);
+
+	// There is nothing to read in an empty document, so it opens for editing.
+	// Decided once per doc: closing the editor of an empty one keeps it closed.
+	const openedDocRef = useRef<string>(undefined);
 	useEffect(() => {
-		if (!doc || doc.id !== docId || saversRef.current.has(docId)) return;
-		saversRef.current.set(docId, makeSaver(doc));
-	}, [doc, docId, makeSaver]);
+		if (!doc || doc.id !== docId || !editable) return;
+		if (openedDocRef.current === docId) return;
+		openedDocRef.current = docId;
+		if (!doc.content?.length) startEditing(doc, false);
+	}, [doc, docId, editable, startEditing]);
 
 	// One warning per doc about an outside change that the person's edit
 	// conflicts with: another doc's save must not close it.
@@ -198,6 +269,8 @@ export function DocumentPane({
 			saver: Saver;
 			/** editsRef when the request was made. */
 			edits: number;
+			/** Go back to reading once it is saved. */
+			close: boolean;
 			/** The outside change the person chose their version over. */
 			keepMine?: Document;
 		}) =>
@@ -206,25 +279,27 @@ export function DocumentPane({
 				: vars.saver.save(vars.content),
 		onSuccess: (updated, vars) => {
 			closeConflictToast(vars.docId);
+			// Before going back to reading, which shows this.
+			qc.setQueryData(docQueryKeys.detail(projectId, vars.docId), updated);
 			// A conflict reported after this save was queued left "Unsaved" up;
 			// this save carries the text, unless the person typed since.
 			if (vars.docId === docIdRef.current && vars.edits === editsRef.current) {
 				setDirty(false);
+				if (vars.close) setSession(null);
 			}
-			qc.setQueryData(docQueryKeys.detail(projectId, vars.docId), updated);
 			invalidateDocLists(updated.folder_id);
 		},
 		onError: (err, vars) => {
+			// Not saved: the editor must not treat this text as stored.
+			if (vars.docId === docIdRef.current) {
+				setDirty(true);
+				editorRef.current?.saveFailed();
+			}
 			if (err instanceof DocConflictError) {
 				// Nothing was saved and the editor still holds the person's text.
 				// Say so, and let them choose; never overwrite on their behalf.
 				// Also when another doc was opened meanwhile: the toast then is
 				// the person's only way to still save this text.
-				if (vars.docId === docIdRef.current) {
-					setDirty(true);
-					// Not saved: the editor must not treat this text as stored.
-					editorRef.current?.saveFailed();
-				}
 				closeConflictToast(vars.docId);
 				conflictToastsRef.current.set(
 					vars.docId,
@@ -263,14 +338,8 @@ export function DocumentPane({
 	});
 
 	const lockMutation = useMutation({
-		// Clicking Lock blurs the editor, which saves. The lock waits for that
-		// save, or the server could apply the lock first and refuse the edit.
-		mutationFn: async (sourceLocked: boolean) => {
-			await saveInFlightRef.current;
-			return updateDocument(projectId, docId, {
-				source_locked: sourceLocked,
-			});
-		},
+		mutationFn: (sourceLocked: boolean) =>
+			updateDocument(projectId, docId, { source_locked: sourceLocked }),
 		onSuccess: (updated) => {
 			qc.setQueryData(docQueryKeys.detail(projectId, docId), updated);
 			// The tree shows a lock glyph on locked copies.
@@ -278,63 +347,90 @@ export function DocumentPane({
 		},
 	});
 
+	// The Update button saves and goes back to reading; Mod+S saves and stays.
+	const closeOnSaveRef = useRef(false);
+	const update = useCallback(
+		(close: boolean) => {
+			closeOnSaveRef.current = close;
+			if (editorRef.current?.save()) return;
+			// Nothing to save, or typed and taken back.
+			if (close) stopEditing();
+			else setDirty(false);
+		},
+		[stopEditing, setDirty],
+	);
+	const handleContentSave = (blocks: unknown[] | null) => {
+		if (!session) return;
+		updateMutation.mutate({
+			docId,
+			content: blocks,
+			saver: session.saver,
+			edits: editsRef.current,
+			close: closeOnSaveRef.current,
+		});
+	};
+	const saving = updateMutation.isPending;
+
 	useEffect(() => {
 		const handler = (e: KeyboardEvent) => {
 			if ((e.ctrlKey || e.metaKey) && e.key === "s") {
 				e.preventDefault();
-				editorRef.current?.save();
+				if (editing && !saving) update(false);
 			}
 		};
 		window.addEventListener("keydown", handler);
 		return () => window.removeEventListener("keydown", handler);
-	}, []);
+	}, [editing, saving, update]);
 
-	const handleContentSave = useCallback(
-		(blocks: unknown[] | null) => {
-			// The doc's saver exists once it has loaded; this only covers a save
-			// made before the effect that creates it ran.
-			let saver = saversRef.current.get(docId);
-			if (!saver && doc?.id === docId) {
-				saver = makeSaver(doc);
-				saversRef.current.set(docId, saver);
-			}
-			if (!saver) {
-				// Not saved: say so instead of showing it as clean.
-				setDirty(true);
-				editorRef.current?.saveFailed();
-				return;
-			}
-			setDirty(false);
-			// Errors are handled by the mutation's onError; this promise only
-			// tells the lock when the save has settled.
-			const settled = updateMutation
-				.mutateAsync({
-					docId,
-					content: blocks,
-					saver,
-					edits: editsRef.current,
-				})
-				.then(
-					() => undefined,
-					() => undefined,
-				)
-				.finally(() => {
-					if (saveInFlightRef.current === settled) {
-						saveInFlightRef.current = null;
-					}
-				});
-			saveInFlightRef.current = settled;
-		},
-		[updateMutation, setDirty, docId, doc, makeSaver],
-	);
+	const handleEdit = useCallback(() => {
+		editsRef.current++;
+		setDirty(true);
+	}, [setDirty]);
 
-	const handleEditorDirtyChange = useCallback(
-		(isDirty: boolean) => {
-			if (isDirty) editsRef.current++;
-			setDirty(isDirty);
-		},
-		[setDirty],
+	// Unsaved text is only thrown away once the person says so, whichever way
+	// they leave: Close, a navigation, or a host that closes the pane. For a
+	// reload or a closed tab the browser asks.
+	const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+	const blocker = useBlocker({
+		shouldBlockFn: leavesPage,
+		disabled: !unsaved,
+		withResolver: true,
+	});
+	const leave = useCallback<LeaveDocument>(
+		(go) => (unsaved ? setPendingLeave(() => go) : go()),
+		[unsaved],
 	);
+	useImperativeHandle(leaveRef, () => leave, [leave]);
+	const keepEditing = () => {
+		setPendingLeave(null);
+		blocker.reset?.();
+	};
+	const discard = () => {
+		stopEditing();
+		closeConflictToast(docId);
+		setPendingLeave(null);
+		pendingLeave?.();
+		blocker.proceed?.();
+	};
+
+	// The link gives no access by itself: someone who cannot open the project
+	// is offered to ask for access instead.
+	const [linkCopied, setLinkCopied] = useState(false);
+	const copyLink = () => {
+		void copyToClipboard(docUrl(projectId, docId)).then((ok) => {
+			if (!ok) return;
+			setLinkCopied(true);
+			setTimeout(() => setLinkCopied(false), 2000);
+		});
+	};
+	const copyLinkLabel = linkCopied
+		? t("commentDetail.actions.linkCopied")
+		: t("commentDetail.actions.copyLink");
+
+	// A locked managed copy is completed in its repository, not here.
+	const canAsk = !!doc && !locked && hasProjectPermission("tasks:write");
+	const [asking, setAsking] = useState(false);
+	const askLabel = t("docs.editorPage.askToComplete.title");
 
 	const togglePanel = (panel: RightPanel) => {
 		setRightPanel((prev) => (prev === panel ? null : panel));
@@ -382,7 +478,7 @@ export function DocumentPane({
 					{ key: "doc", label: doc?.title ?? "" },
 				];
 
-	if (isError) {
+	if (isError && !editing) {
 		if (isForbiddenError(docError)) {
 			return (
 				<div className="flex flex-1 flex-col items-center justify-center p-6">
@@ -415,23 +511,57 @@ export function DocumentPane({
 
 	const headerActions = (
 		<div className="flex items-center gap-2 shrink-0">
-			{dirty && !updateMutation.isPending && (
+			{unsaved && !saving && (
 				<span className="text-xs text-muted-foreground/90">
 					{t("docs.editorPage.unsaved")}
 				</span>
 			)}
-			{updateMutation.isPending && (
+			{saving && (
 				<span className="text-xs text-muted-foreground/90">
 					{t("docs.editorPage.saving")}
 				</span>
 			)}
-			{!dirty && updateMutation.isSuccess && !updateMutation.isPending && (
+			{!unsaved && updateMutation.data?.id === docId && (
 				<span className="text-xs text-muted-foreground/90 flex items-center gap-1">
 					<Check className="size-3 text-success" />
 					{t("docs.editorPage.saved")}
 				</span>
 			)}
+			{editing && (
+				<Button
+					variant="ghost"
+					size="sm"
+					disabled={saving}
+					onClick={() => leave(stopEditing)}
+				>
+					{t("docs.editorPage.close")}
+				</Button>
+			)}
+			{/* One button for both, so it keeps the focus when it changes. */}
+			{(editable || editing) && doc && (
+				<Button
+					size="sm"
+					variant={editing ? "default" : "outline"}
+					disabled={saving}
+					focusableWhenDisabled
+					onClick={() => (editing ? update(true) : startEditing(doc, true))}
+				>
+					{editing ? t("docs.editorPage.update") : t("docs.editorPage.edit")}
+				</Button>
+			)}
 
+			{canAsk && (
+				<Button
+					variant="ghost"
+					size="icon"
+					className="size-7 text-muted-foreground/90 hover:text-foreground hover:bg-muted/60 transition-all duration-150"
+					title={askLabel}
+					aria-label={askLabel}
+					onClick={() => setAsking(true)}
+				>
+					<UserPlus className="size-3.5" />
+				</Button>
+			)}
 			<Button
 				variant="ghost"
 				size="icon"
@@ -450,6 +580,20 @@ export function DocumentPane({
 				}
 			>
 				<Download className="size-3.5" />
+			</Button>
+			<Button
+				variant="ghost"
+				size="icon"
+				className="size-7 text-muted-foreground/90 hover:text-foreground hover:bg-muted/60 transition-all duration-150"
+				title={copyLinkLabel}
+				aria-label={copyLinkLabel}
+				onClick={copyLink}
+			>
+				{linkCopied ? (
+					<Check className="size-3.5 text-success" />
+				) : (
+					<Link2 className="size-3.5" />
+				)}
 			</Button>
 			<Button
 				variant="ghost"
@@ -494,21 +638,24 @@ export function DocumentPane({
 							<ManagedCopyBanner
 								source={doc.source}
 								locked={locked}
-								canWrite={canWrite}
+								// Locking drops the text being edited.
+								canWrite={canWrite && !editing}
 								onToggleLock={(next) => lockMutation.mutate(next)}
 								pending={lockMutation.isPending}
 							/>
 						)}
 						{doc && (
 							<DocEditor
-								// A lock change remounts the editor from the stored content,
-								// so an edit the server refused does not stay on screen.
-								key={locked ? "locked" : "open"}
+								// Going back to reading, for a lock too, remounts the editor
+								// from the stored content, so text that was discarded or
+								// refused does not stay on screen.
+								key={editing ? "edit" : "read"}
 								ref={editorRef}
 								content={doc.content}
-								editable={editable}
+								editable={editing}
+								autoFocus={session?.asked}
 								onSave={handleContentSave}
-								onDirtyChange={handleEditorDirtyChange}
+								onEdit={handleEdit}
 								projectId={projectId}
 								docId={docId}
 							/>
@@ -545,11 +692,44 @@ export function DocumentPane({
 						projectId={projectId}
 						docId={docId}
 						canEdit={canWrite}
-						// The lock covers content and title; comments stay open.
-						canRevert={canWrite && !locked}
+						// The lock covers content and title; comments stay open. An
+						// open editor would not show what a revert restored.
+						canRevert={editable && !editing}
 					/>
 				)}
 			</div>
+
+			{asking && doc && (
+				<AskToCompleteDialog
+					projectId={projectId}
+					doc={doc}
+					onClose={() => setAsking(false)}
+				/>
+			)}
+
+			<AlertDialog
+				open={!!pendingLeave || blocker.status === "blocked"}
+				onOpenChange={(open) => !open && keepEditing()}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{t("layout.viewSettings.unsavedTitle")}
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{t("docs.editorPage.discardDescription")}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>
+							{t("layout.viewSettings.keepEditing")}
+						</AlertDialogCancel>
+						<AlertDialogAction variant="destructive" onClick={discard}>
+							{t("layout.viewSettings.discard")}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</div>
 	);
 }

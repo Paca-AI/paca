@@ -3,10 +3,11 @@ Feature: Collaborative editing
 
   Scenario: Two editors share a doc
     Given a doc with stored content and two members who can edit docs
-    When both open the doc
+    When both edit the doc
     Then the stored content appears once for each of them
     And text typed by one appears for the other without a reload
-    And the doc is saved with both people's text
+    And neither text is stored until one of them clicks "Update"
+    And that update stores both people's text
 
   Scenario: Two editors share a task description
     Given a task with a stored description and two members who can edit tasks
@@ -19,13 +20,13 @@ Feature: Collaborative editing
     When an agent saves new text for the second paragraph over the REST API
     Then both editors show the agent's text without a reload
     And the first paragraph still holds what the member typed
-    And the doc is saved with the member's text and the agent's text
+    And the member's next update stores both the member's text and the agent's text
 
   Scenario: An agent's write with an editor's own account reaches that editor
     Given a doc with two paragraphs and two members editing it
     When an agent saves new text for the second paragraph with one editor's own account
     Then both editors show the agent's text without a reload
-    And that editor's next save keeps the agent's text
+    And that editor's next update keeps the agent's text
 
   Scenario: An agent adds a block next to a block that is being edited
     Given a doc with two paragraphs and two members editing it
@@ -39,7 +40,7 @@ Feature: Collaborative editing
     And one member has typed into the second paragraph and the other has seen it
     When an agent saves different text for that same paragraph
     Then both editors keep the typed text and do not show the agent's text
-    And the doc is saved with the typed text
+    And the member's next update stores the typed text
 
   Scenario: An agent's write reaches editors of a task description
     Given a task with a stored description and two members who can edit tasks

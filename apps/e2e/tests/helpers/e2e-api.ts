@@ -794,3 +794,13 @@ export async function cleanupGlobalConversationsByAgentPrefix(
 		cursor = data.next_cursor ?? null;
 	} while (cursor);
 }
+
+/** Opens the document on screen for editing, and waits until it accepts text. */
+export async function editDocument(page: Page) {
+	await page.getByRole("button", { name: "Edit", exact: true }).click();
+	await expect(page.locator(".bn-editor").first()).toHaveAttribute(
+		"contenteditable",
+		"true",
+		{ timeout: 20_000 },
+	);
+}

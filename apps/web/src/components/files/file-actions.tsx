@@ -46,35 +46,42 @@ export interface FileAction {
 
 /**
  * The actions of one item, in menu order. `canWrite` gates everything that
- * changes files; managed (locked) items cannot be renamed or moved, and the
+ * changes files, `canDelete` deleting them; managed (locked) items cannot be renamed or moved, and the
  * default folders cannot be deleted at all.
  */
 export function buildFileActions(
 	n: FileNode,
-	opts: { t: TFunction<"files">; inTrash: boolean; canWrite: boolean },
+	opts: {
+		t: TFunction<"files">;
+		inTrash: boolean;
+		canWrite: boolean;
+		canDelete: boolean;
+	},
 	h: FileActionHandlers,
 ): FileAction[] {
-	const { t, inTrash, canWrite } = opts;
+	const { t, inTrash, canWrite, canDelete } = opts;
 	const icon = "size-4";
 	if (inTrash) {
-		return canWrite
-			? [
-					{
-						key: "restore",
-						label: t("actions.restore"),
-						icon: <RotateCcw className={icon} />,
-						run: () => h.restore(n),
-					},
-					{
-						key: "deleteForever",
-						label: t("actions.deleteForever"),
-						icon: <Trash2 className={icon} />,
-						run: () => h.deleteForever(n),
-						destructive: true,
-						separatorBefore: true,
-					},
-				]
-			: [];
+		const trashActions: FileAction[] = [];
+		if (canWrite) {
+			trashActions.push({
+				key: "restore",
+				label: t("actions.restore"),
+				icon: <RotateCcw className={icon} />,
+				run: () => h.restore(n),
+			});
+		}
+		if (canDelete) {
+			trashActions.push({
+				key: "deleteForever",
+				label: t("actions.deleteForever"),
+				icon: <Trash2 className={icon} />,
+				run: () => h.deleteForever(n),
+				destructive: true,
+				separatorBefore: true,
+			});
+		}
+		return trashActions;
 	}
 	// A document opens in the docs editor; renaming and moving go through the
 	// docs API. It is trashed like a file.
@@ -128,7 +135,7 @@ export function buildFileActions(
 			run: () => h.details(n),
 			separatorBefore: true,
 		});
-		if (canWrite) {
+		if (canDelete) {
 			docActions.push({
 				key: "trash",
 				label: t("actions.trash"),
@@ -195,7 +202,7 @@ export function buildFileActions(
 	// The default folders cannot go; files inside them can (the files that
 	// documents and annotations use are deleted for good, anything else goes to
 	// the trash).
-	if (canWrite && !n.system) {
+	if (canDelete && !n.system) {
 		actions.push({
 			key: "trash",
 			label: deletesForGood(n) ? t("actions.delete") : t("actions.trash"),

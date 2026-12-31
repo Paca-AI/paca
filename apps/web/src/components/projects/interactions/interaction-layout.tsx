@@ -30,7 +30,7 @@ import {
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-
+import type { LeaveDocument } from "@/components/projects/docs/document-pane";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -524,6 +524,18 @@ export function InteractionLayout({
 
 	const activeView = views.find((v) => v.id === preferredViewId) ?? views[0];
 	const activeViewId = activeView?.id ?? "";
+	// Changing view is no navigation, so a note with unsaved text is asked first.
+	// Opening the view that is already open leaves nothing.
+	const noteLeaveRef = useRef<LeaveDocument | null>(null);
+	const openView = useCallback(
+		(viewId: string) => {
+			const open = () => setPreferredViewId(viewId);
+			if (noteLeaveRef.current && viewId !== activeViewId) {
+				noteLeaveRef.current(open);
+			} else open();
+		},
+		[activeViewId],
+	);
 	// A note view shows documents, not tasks: no task query runs for it.
 	const isNoteView = activeView?.layout === "Note";
 	// A calendar view loads the tasks of the days on screen itself, so none of
@@ -1940,7 +1952,7 @@ export function InteractionLayout({
 		},
 		onSuccess: (view) => {
 			qc.invalidateQueries({ queryKey: viewsQueryKey });
-			setPreferredViewId(view.id);
+			openView(view.id);
 		},
 	});
 
@@ -2096,14 +2108,14 @@ export function InteractionLayout({
 				if (displayViews.length < 2) return;
 				const idx = displayViews.findIndex((v) => v.id === activeView?.id);
 				const prevIdx = idx <= 0 ? displayViews.length - 1 : idx - 1;
-				setPreferredViewId(displayViews[prevIdx].id);
+				openView(displayViews[prevIdx].id);
 			},
 			nextView: () => {
 				if (displayViews.length < 2) return;
 				const idx = displayViews.findIndex((v) => v.id === activeView?.id);
 				const nextIdx =
 					idx === -1 || idx === displayViews.length - 1 ? 0 : idx + 1;
-				setPreferredViewId(displayViews[nextIdx].id);
+				openView(displayViews[nextIdx].id);
 			},
 			focusSearch: () => {
 				if (activeView?.layout === "Note") return;
@@ -2128,7 +2140,7 @@ export function InteractionLayout({
 			},
 		});
 		return () => usePageShortcutStore.getState().clearActive();
-	}, [displayViews, activeView]);
+	}, [displayViews, activeView, openView]);
 
 	return (
 		<div className="flex h-full flex-col overflow-hidden">
@@ -2204,7 +2216,7 @@ export function InteractionLayout({
 								<button
 									type="button"
 									onClick={() => {
-										setPreferredViewId(view.id);
+										openView(view.id);
 									}}
 									className={cn(
 										"flex items-center gap-1.5 px-2.5 py-2.5 text-xs font-medium transition-all duration-150",
@@ -2443,6 +2455,7 @@ export function InteractionLayout({
 							projectId={projectId}
 							viewId={activeView.id}
 							headerSlot={noteHeaderSlot}
+							leaveRef={noteLeaveRef}
 						/>
 					) : isCalendarView && activeView ? (
 						<CalendarView

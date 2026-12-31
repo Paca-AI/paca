@@ -439,7 +439,7 @@ func TestIntegrationDocFolders_CRUD(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionDocsRead, iam.ActionDocsWrite},
+			projectID: {iam.ActionDocsRead, iam.ActionDocsWrite, iam.ActionDocsDelete},
 		},
 	}
 	r := buildDocTestRouter(docRepo, store)
@@ -511,7 +511,7 @@ func TestIntegrationDocFolders_DeleteNotFoundReturns404(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionDocsWrite},
+			projectID: {iam.ActionDocsDelete},
 		},
 	}
 	r := buildDocTestRouter(docRepo, store)
@@ -554,7 +554,7 @@ func TestIntegrationDocuments_CRUD(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionDocsRead, iam.ActionDocsWrite},
+			projectID: {iam.ActionDocsRead, iam.ActionDocsWrite, iam.ActionDocsDelete},
 		},
 	}
 	r := buildDocTestRouter(docRepo, store)
@@ -1011,8 +1011,8 @@ func TestIntegrationDocuments_CrossProjectAccessReturns404(t *testing.T) {
 			// The attacker legitimately holds docs.read/docs.write in their
 			// own project — that alone must not grant access to another
 			// project's documents by UUID.
-			victimProjectID:   {iam.ActionDocsRead, iam.ActionDocsWrite},
-			attackerProjectID: {iam.ActionDocsRead, iam.ActionDocsWrite},
+			victimProjectID:   {iam.ActionDocsRead, iam.ActionDocsWrite, iam.ActionDocsDelete},
+			attackerProjectID: {iam.ActionDocsRead, iam.ActionDocsWrite, iam.ActionDocsDelete},
 		},
 	}
 	r := buildDocTestRouter(docRepo, store)

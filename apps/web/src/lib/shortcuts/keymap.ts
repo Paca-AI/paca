@@ -263,10 +263,9 @@ export const SHORTCUT_DISPLAY: ShortcutDisplayEntry[] = [
 	},
 	{
 		// Not dispatched through matchShortcut/provider.tsx — handled locally by
-		// each BlockNote editor's own onKeyDown (description-section.tsx,
-		// doc-editor.tsx), since it only makes sense while focus is inside one
-		// of them. Listed here purely for discoverability, same as
-		// general.sidebar/general.close.
+		// description-section.tsx and document-pane.tsx, since it only makes
+		// sense while one of them is being edited. Listed here purely for
+		// discoverability, same as general.sidebar/general.close.
 		id: "editor.save",
 		group: "editor",
 		labelKey: "save",

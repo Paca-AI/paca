@@ -14,11 +14,18 @@ import {
 } from "@playwright/test";
 import {
 	API_URL,
+	addProjectMember,
+	allowPolicy,
 	authRequest,
 	BASE_URL,
 	cleanupProjectsByPrefix,
+	cleanupUsersByPrefix,
 	createProject,
+	createProjectRole,
+	createUserWithPassword,
 	newRunId,
+	projectRoleIdByName,
+	RESTRICTED_PASSWORD,
 	signIn,
 } from "../helpers/e2e-api";
 
@@ -130,6 +137,7 @@ test.describe("Documentation in Files", () => {
 	});
 	test.afterAll(async ({ request }) => {
 		await cleanupProjectsByPrefix(request, TEST_PREFIX);
+		await cleanupUsersByPrefix(request, TEST_PREFIX);
 	});
 
 	test("Files lists the Documentation folder with its folders and Markdown documents", async ({
@@ -529,6 +537,113 @@ test.describe("Documentation in Files", () => {
 		await openFolder(page, "Documentation");
 		await openFolder(page, "Governance");
 		await expect(item(page, "Minutes.md")).toBeVisible();
+	});
+
+	test("an Editor may change a document but not delete it, in the sidebar or in Files", async ({
+		page,
+		request,
+		playwright,
+	}) => {
+		await authRequest(request);
+		await cleanupUsersByPrefix(request, TEST_PREFIX);
+		const projectId = await createProject(request, uniqueName("editor"));
+		await createFolder(request, projectId, "Guides");
+		const docId = await createDoc(request, projectId, "Handbook");
+		const username = uniqueName("member");
+		const userId = await createUserWithPassword(request, playwright, {
+			username,
+			fullName: username,
+		});
+		await addProjectMember(request, projectId, userId, [
+			await projectRoleIdByName(request, projectId, "Editor"),
+		]);
+
+		await signIn(page, username, RESTRICTED_PASSWORD);
+		await page.goto(`${BASE_URL}/projects/${projectId}/docs/${docId}`);
+		await expect(
+			page.getByRole("button", { name: "Edit", exact: true }),
+		).toBeVisible();
+		const renameItem = page.getByRole("menuitem", { name: "Rename" });
+		const viewport = page.viewportSize();
+		if (viewport && viewport.width < 768) {
+			await page
+				.getByRole("main")
+				.getByRole("button", { name: "Toggle Sidebar" })
+				.click();
+		}
+		for (const name of ["Handbook", "Guides"]) {
+			const row = page.getByRole("button", { name, exact: true }).locator("..");
+			await row.hover();
+			await row.getByRole("button").last().click();
+			await expect(renameItem).toBeVisible();
+			await expect(page.getByRole("menuitem", { name: /delete/i })).toHaveCount(
+				0,
+			);
+			await page.keyboard.press("Escape");
+			await expect(renameItem).toHaveCount(0);
+		}
+
+		await page.goto(filesUrl(projectId));
+		await openFolder(page, "Documentation");
+		const detailsItem = page.getByRole("menuitem", { name: "Details" });
+		for (const name of ["Handbook.md", "Guides"]) {
+			await item(page, name).click({ button: "right" });
+			await expect(detailsItem).toBeVisible();
+			await expect(
+				page.getByRole("menuitem", { name: "Move to trash" }),
+			).toHaveCount(0);
+			await page.keyboard.press("Escape");
+			await expect(detailsItem).toHaveCount(0);
+		}
+
+		// The server refuses it too, whatever the page offers.
+		const res = await page.request.delete(
+			`${API_URL}/projects/${projectId}/docs/${docId}`,
+		);
+		expect(res.status()).toBe(403);
+		expect(await docStatus(request, projectId, docId)).toBe(200);
+	});
+
+	test("a role that may only delete documents is offered just that in the sidebar", async ({
+		page,
+		request,
+		playwright,
+	}) => {
+		await authRequest(request);
+		await cleanupUsersByPrefix(request, TEST_PREFIX);
+		const projectId = await createProject(request, uniqueName("deleter"));
+		const docId = await createDoc(request, projectId, "Handbook");
+		const username = uniqueName("member");
+		const userId = await createUserWithPassword(request, playwright, {
+			username,
+			fullName: username,
+		});
+		const role = await createProjectRole(
+			request,
+			projectId,
+			"Cleaner",
+			allowPolicy(["projects:read", "docs:read", "docs:delete"], { projectId }),
+		);
+		await addProjectMember(request, projectId, userId, [role.id]);
+
+		await signIn(page, username, RESTRICTED_PASSWORD);
+		await page.goto(`${BASE_URL}/projects/${projectId}/docs/${docId}`);
+		await expect(page.locator(".bn-editor").first()).toBeVisible();
+		const viewport = page.viewportSize();
+		if (viewport && viewport.width < 768) {
+			await page
+				.getByRole("main")
+				.getByRole("button", { name: "Toggle Sidebar" })
+				.click();
+		}
+		const row = page
+			.getByRole("button", { name: "Handbook", exact: true })
+			.locator("..");
+		await row.hover();
+		await row.getByRole("button").last().click();
+		await expect(page.getByRole("menuitem")).toHaveText(["Delete"]);
+		await page.getByRole("menuitem", { name: "Delete" }).click();
+		await expect.poll(() => docStatus(request, projectId, docId)).toBe(404);
 	});
 
 	test("trashing a documentation folder takes its documents and files, and restoring brings them back", async ({

@@ -1166,6 +1166,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "편집",
+			"update": "업데이트",
+			"close": "닫기",
+			"discardDescription": "마지막 업데이트 이후의 변경 사항은 저장되지 않습니다. 다른 사람이 함께 편집 중이면 입력한 내용이 그 사람의 편집기에 남습니다.",
 			"unsaved": "저장되지 않음",
 			"saving": "저장 중…",
 			"saved": "저장됨",
@@ -1175,6 +1179,19 @@
 				"title": "다른 사람이 이 문서를 변경했습니다",
 				"description": "상대방의 변경 내용을 입력한 내용과 합칠 수 없었습니다. 입력한 내용은 그대로 남아 있지만 저장되지 않았습니다. 내 버전을 유지하면 상대방의 버전이 바뀌며, 그 버전은 활동 기록에 남습니다.",
 				"keepMine": "내 버전 유지"
+			},
+			"askToComplete": {
+				"title": "팀원에게 완성 요청",
+				"description": "팀원에게 이 문서의 링크가 포함된 작업과 알림이 전송됩니다.",
+				"member": "팀원",
+				"memberPlaceholder": "팀원 선택",
+				"message": "메시지(선택 사항)",
+				"messagePlaceholder": "무엇이 빠져 있고 무엇을 다뤄야 하나요?",
+				"dueDate": "마감일(선택 사항)",
+				"taskTitle": "“{{title}}” 완성하기",
+				"submit": "작업 만들기",
+				"created": "{{name}} 님의 작업을 만들었습니다",
+				"openTask": "작업 열기"
 			}
 		},
 		"activity": {
@@ -1307,7 +1324,11 @@
 			},
 			"docsWrite": {
 				"label": "문서 수정",
-				"description": "문서 및 폴더 생성, 업데이트, 삭제"
+				"description": "문서 및 폴더 생성, 업데이트, 이동"
+			},
+			"docsDelete": {
+				"label": "문서 삭제",
+				"description": "문서 및 문서 폴더 삭제"
 			},
 			"agentsRead": {
 				"label": "에이전트 보기",

@@ -259,12 +259,8 @@ export class CollabCluster {
 			if (result) {
 				if (result.ok) {
 					if (hooks.isAlive && !hooks.isAlive()) {
-						this.send(owner, {
-							type: "leave",
-							from: this.id,
-							socketId,
-							room: ref,
-						});
+						// Its connection is gone, which is not the person leaving.
+						this.send(owner, { type: "leaveAll", from: this.id, socketId });
 						return { ok: false, reason: "unavailable" };
 					}
 					hooks.enter?.(name);

@@ -47,18 +47,22 @@ func TestRequireDocTree(t *testing.T) {
 	lockedInTrash := locked
 	lockedInTrash.Trashed = true
 
-	allow := iam.Statement{Effect: iam.EffectAllow, Actions: []string{"docs:write"}, Resources: []string{"project/" + project.String() + "/*"}}
+	changeDocs := []string{"docs:write", "docs:delete"}
+	allow := iam.Statement{Effect: iam.EffectAllow, Actions: changeDocs, Resources: []string{"project/" + project.String() + "/*"}}
+	allowOnly := func(action string) iam.Statement {
+		return iam.Statement{Effect: iam.EffectAllow, Actions: []string{action}, Resources: allow.Resources}
+	}
 	allowLock := iam.Statement{Effect: iam.EffectAllow, Actions: []string{"docs:lock"}, Resources: []string{"project/" + project.String() + "/*"}}
 	denyUnder := func(folder uuid.UUID) iam.Statement {
 		return iam.Statement{
-			Effect: iam.EffectDeny, Actions: []string{"docs:write"}, Resources: []string{"project/" + project.String() + "/doc/*"},
+			Effect: iam.EffectDeny, Actions: changeDocs, Resources: []string{"project/" + project.String() + "/doc/*"},
 			Conditions: iam.Conditions{"In": {"doc.ancestor_folder_ids": {folder.String()}}},
 		}
 	}
-	denyDoc := iam.Statement{Effect: iam.EffectDeny, Actions: []string{"docs:write"}, Resources: []string{"project/" + project.String() + "/doc/" + doc.String()}}
+	denyDoc := iam.Statement{Effect: iam.EffectDeny, Actions: changeDocs, Resources: []string{"project/" + project.String() + "/doc/" + doc.String()}}
 	// docs:write only on documents that are in the shared folder or below it.
 	onlyShared := iam.Statement{
-		Effect: iam.EffectDeny, Actions: []string{"docs:write"}, Resources: []string{"project/" + project.String() + "/doc/*"},
+		Effect: iam.EffectDeny, Actions: changeDocs, Resources: []string{"project/" + project.String() + "/doc/*"},
 		Conditions: iam.Conditions{"NotIn": {"doc.ancestor_folder_ids": {shared.String()}}},
 	}
 
@@ -85,7 +89,7 @@ func TestRequireDocTree(t *testing.T) {
 		{"file move", []iam.Statement{allow, denyDoc}, folderTree(plain), DocTreeFileMove, `{"Move":true,"parent_id":null}`, 403},
 		{"a second JSON value", []iam.Statement{allow}, folderTree(plain), DocTreeMove, `{} ` + to(secret), 400},
 		{"restore under a trashed parent goes to the top", []iam.Statement{allow, {
-			Effect: iam.EffectDeny, Actions: []string{"docs:write"}, Resources: []string{"project/" + project.String() + "/doc/*"},
+			Effect: iam.EffectDeny, Actions: changeDocs, Resources: []string{"project/" + project.String() + "/doc/*"},
 			Conditions: iam.Conditions{"NotIn": {"doc.ancestor_folder_ids": {open.String()}}},
 		}}, &docdom.Tree{Docs: []docdom.TreeDocument{{ID: doc, FolderID: &open, Trashed: true}}, Above: []uuid.UUID{open}, ParentTrashed: true}, DocTreeRestore, "", 403},
 		{"trash another's locked copy", []iam.Statement{allow}, folderTree(locked), DocTreeTrash, "", 403},
@@ -95,6 +99,13 @@ func TestRequireDocTree(t *testing.T) {
 		{"the locker purges it", []iam.Statement{allow}, folderTree(mine), DocTreePurge, "", 204},
 		{"move a locked copy", []iam.Statement{allow}, folderTree(locked), DocTreeMove, to(open), 204},
 		{"restore a locked copy", []iam.Statement{allow}, folderTree(lockedInTrash), DocTreeRestore, "", 204},
+		{"trash with docs:write only", []iam.Statement{allowOnly("docs:write")}, folderTree(plain), DocTreeTrash, "", 403},
+		{"purge with docs:write only", []iam.Statement{allowOnly("docs:write")}, folderTree(plain), DocTreePurge, "", 403},
+		{"trash an empty folder with docs:write only", []iam.Statement{allowOnly("docs:write")}, folderTree(), DocTreeTrash, "", 403},
+		{"trash with docs:delete only", []iam.Statement{allowOnly("docs:delete")}, folderTree(plain), DocTreeTrash, "", 204},
+		{"move with docs:write only", []iam.Statement{allowOnly("docs:write")}, folderTree(plain), DocTreeMove, to(open), 204},
+		{"move with docs:delete only", []iam.Statement{allowOnly("docs:delete")}, folderTree(plain), DocTreeMove, to(open), 403},
+		{"restore with docs:write only", []iam.Statement{allowOnly("docs:write")}, folderTree(plain), DocTreeRestore, "", 204},
 		{"not documentation", nil, nil, DocTreeTrash, "", 204},
 	}
 	for _, tc := range cases {

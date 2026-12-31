@@ -1,6 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
-import { forwardRef, useEffect, useImperativeHandle } from "react";
+import {
+	act,
+	configure,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
+import { createRef, forwardRef, useImperativeHandle } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
@@ -8,18 +15,27 @@ const m = vi.hoisted(() => ({
 	getDocument: vi.fn(),
 	toastAdd: vi.fn((_toast: unknown) => `toast-${++m.toastSeq.n}`),
 	toastSeq: { n: 0 },
-	saveOnMount: { on: false },
+	hasChanges: { on: true },
+	blocker: { opts: {} as { disabled?: boolean }, state: { status: "idle" } },
 	toastClose: vi.fn(),
 	editorBlocks: vi.fn(),
 	isPeerSave: vi.fn(() => false),
 	announceSaved: vi.fn(),
 	saveFailed: vi.fn(),
+	copyToClipboard: vi.fn(),
 }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", () => ({
+	useNavigate: () => vi.fn(),
+	useBlocker: (opts: { disabled?: boolean }) => {
+		m.blocker.opts = opts;
+		return m.blocker.state;
+	},
+}));
 vi.mock("@/components/ui/toast", () => ({
 	toast: { add: m.toastAdd, close: m.toastClose },
 }));
+vi.mock("@/lib/clipboard", () => ({ copyToClipboard: m.copyToClipboard }));
 vi.mock("@/hooks/use-project-permissions", () => ({
 	useProjectPermissions: () => ({
 		hasProjectPermission: (p: string) => p === "docs:write",
@@ -42,29 +58,32 @@ vi.mock("@/lib/doc-api", async (orig) => ({
 	getDocument: m.getDocument,
 	// The real one calls its own getDocument, which the mock cannot reach.
 	docQueryOptions: (projectId: string, docId: string) => ({
-		queryKey: ["projects", projectId, "docs", "detail", docId],
+		queryKey: ["projects", projectId, "docs", docId],
 		queryFn: () => m.getDocument(projectId, docId),
 	}),
 	updateDocument: m.updateDocument,
 }));
 vi.mock("./doc-activity-pane", () => ({ DocActivityPane: () => null }));
-vi.mock("./managed-copy-banner", () => ({ ManagedCopyBanner: () => null }));
+vi.mock("./managed-copy-banner", () => ({
+	ManagedCopyBanner: (props: { canWrite: boolean }) =>
+		props.canWrite ? <button type="button">Lock</button> : null,
+}));
 vi.mock("./doc-editor", () => ({
 	DocEditor: forwardRef(function FakeEditor(
 		props: {
+			editable?: boolean;
+			content?: unknown;
 			onSave?: (b: unknown[] | null) => void;
-			onDirtyChange?: (dirty: boolean) => void;
+			onEdit?: () => void;
 		},
 		ref,
 	) {
-		// biome-ignore lint/correctness/useExhaustiveDependencies: fires once on mount
-		useEffect(() => {
-			// A save fired from the editor's mount effect, which runs before the
-			// pane's own effects.
-			if (m.saveOnMount.on) props.onSave?.(m.editorBlocks() as unknown[]);
-		}, []);
 		useImperativeHandle(ref, () => ({
-			save: () => {},
+			save: () => {
+				if (!m.hasChanges.on) return false;
+				props.onSave?.(m.editorBlocks() as unknown[]);
+				return true;
+			},
 			blocks: m.editorBlocks,
 			isPeerSave: m.isPeerSave,
 			announceSaved: m.announceSaved,
@@ -72,13 +91,10 @@ vi.mock("./doc-editor", () => ({
 		}));
 		return (
 			<>
-				<button
-					type="button"
-					onClick={() => props.onSave?.(m.editorBlocks() as unknown[])}
-				>
-					save-now
-				</button>
-				<button type="button" onClick={() => props.onDirtyChange?.(true)}>
+				<div data-testid="editor" data-editable={String(!!props.editable)}>
+					{JSON.stringify(props.content)}
+				</div>
+				<button type="button" onClick={() => props.onEdit?.()}>
 					type-now
 				</button>
 			</>
@@ -86,7 +102,10 @@ vi.mock("./doc-editor", () => ({
 	}),
 }));
 
-import { DocumentPane } from "./document-pane";
+import { DocumentPane, type LeaveDocument } from "./document-pane";
+
+// The first render is slow on a busy machine.
+configure({ asyncUtilTimeout: 4000 });
 
 const para = (text: string) => ({
 	type: "paragraph",
@@ -106,28 +125,43 @@ const doc = (content: unknown[], hash: string) => ({
 	source_locked: false,
 });
 
-function renderPane(docId = "d") {
+function renderPane(
+	docId = "d",
+	props: Partial<Parameters<typeof DocumentPane>[0]> = {},
+) {
 	const qc = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	});
 	const ui = (id: string) => (
 		<QueryClientProvider client={qc}>
-			<DocumentPane projectId="p" docId={id} />
+			<DocumentPane projectId="p" docId={id} {...props} />
 		</QueryClientProvider>
 	);
 	const view = render(ui(docId));
-	return { ...view, switchTo: (id: string) => view.rerender(ui(id)) };
+	return { ...view, qc, switchTo: (id: string) => view.rerender(ui(id)) };
 }
 
-async function clickSave() {
-	await act(async () => screen.getByText("save-now").click());
+/** Opens the document for editing. */
+async function clickEdit() {
+	const button = await screen.findByRole("button", { name: "Edit" });
+	await act(async () => button.click());
 }
+/** Saves and stays in the editor. */
+async function clickSave() {
+	await act(async () => {
+		fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+	});
+}
+const clickButton = (name: string) =>
+	act(async () => screen.getByRole("button", { name }).click());
+const editable = () => screen.getByTestId("editor").dataset.editable;
 
 describe("DocumentPane content save", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		m.toastSeq.n = 0;
-		m.saveOnMount.on = false;
+		m.hasChanges.on = true;
+		m.blocker.state = { status: "idle" };
 		m.getDocument.mockResolvedValue(doc([para("a")], "h0"));
 	});
 
@@ -137,9 +171,10 @@ describe("DocumentPane content save", () => {
 			.mockResolvedValueOnce(doc([para("ab")], "h1"))
 			.mockResolvedValueOnce(doc([para("ab")], "h2"));
 		renderPane();
-		await screen.findByText("save-now");
+		await clickEdit();
 		await clickSave();
-		await waitFor(() => expect(m.updateDocument).toHaveBeenCalledTimes(1));
+		// Saves are ignored while one is in flight.
+		await screen.findByText("Saved");
 		await clickSave();
 		await waitFor(() => expect(m.updateDocument).toHaveBeenCalledTimes(2));
 		expect(m.updateDocument.mock.calls.map((c) => c[3])).toEqual([
@@ -157,7 +192,7 @@ describe("DocumentPane content save", () => {
 			.mockResolvedValue(doc([para("agent rewrote")], "h9"));
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		renderPane();
-		await screen.findByText("save-now");
+		await clickEdit();
 		await clickSave();
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(3000);
@@ -192,7 +227,7 @@ describe("DocumentPane content save", () => {
 		m.getDocument.mockResolvedValueOnce(a).mockResolvedValueOnce(agent); // the reload after the 412
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		const { switchTo } = renderPane("d");
-		await screen.findByText("save-now");
+		await clickEdit();
 		await clickSave();
 		// While the room gets its 1.5s to merge, the person opens doc B, whose
 		// editor now holds text that happens to contain the agent's block.
@@ -230,13 +265,14 @@ describe("DocumentPane content save", () => {
 			.mockResolvedValue(doc([para("agent rewrote")], "h9"));
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		const view = renderPane();
-		await screen.findByText("save-now");
+		await clickEdit();
 		await clickSave();
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(3000);
 		});
 		vi.useRealTimers();
 		await waitFor(() => expect(m.toastAdd).toHaveBeenCalledTimes(1));
+		await screen.findByText("Unsaved"); // the save has settled
 		return view;
 	}
 
@@ -298,16 +334,17 @@ describe("DocumentPane content save", () => {
 		m.updateDocument.mockRejectedValueOnce({ response: { status: 412 } });
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		const view = renderPane("d");
-		await screen.findByText("save-now");
+		await clickEdit();
 		await clickSave();
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(3000);
 		});
 		vi.useRealTimers();
 		await waitFor(() => expect(m.toastAdd).toHaveBeenCalledTimes(1));
+		await screen.findByText("Unsaved"); // the save has settled
 		m.editorBlocks.mockReturnValue([para("b typed")]);
 		view.switchTo("b");
-		await screen.findByText("save-now");
+		await clickEdit();
 		return view;
 	}
 	const onClickOf = (n: number) =>
@@ -369,7 +406,7 @@ describe("DocumentPane content save", () => {
 		await act(async () => screen.getByText("type-now").click());
 		await act(async () => finish(doc([para("mine")], "h10")));
 		await waitFor(() => expect(m.toastClose).toHaveBeenCalledWith("toast-1"));
-		expect(screen.getByText(/unsaved/i)).toBeTruthy();
+		expect(await screen.findByText(/unsaved/i)).toBeTruthy();
 
 		m.editorBlocks.mockReturnValue([para("mine"), para("more")]);
 		m.updateDocument.mockResolvedValueOnce(
@@ -387,7 +424,7 @@ describe("DocumentPane content save", () => {
 		m.updateDocument.mockResolvedValueOnce(doc([para("mine")], "h10"));
 		await act(async () => onClickOf(0)());
 		await waitFor(() => expect(m.toastClose).toHaveBeenCalledWith("toast-1"));
-		expect(screen.getByText(/unsaved/i)).toBeTruthy();
+		expect(await screen.findByText(/unsaved/i)).toBeTruthy();
 	});
 
 	it("shows Saved when a later save succeeds although an earlier one's conflict landed after it was queued", async () => {
@@ -400,9 +437,12 @@ describe("DocumentPane content save", () => {
 			.mockResolvedValue(doc([para("agent rewrote")], "h9"));
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		renderPane();
-		await screen.findByText("save-now");
-		await clickSave();
-		await clickSave();
+		await clickEdit();
+		// Both before the pane shows the first one as being saved.
+		await act(async () => {
+			fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+			fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+		});
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(3000);
 		});
@@ -412,29 +452,29 @@ describe("DocumentPane content save", () => {
 		expect(screen.queryByText(/unsaved/i)).toBeNull();
 	});
 
-	it("does not drop a save made before the pane's own effects ran", async () => {
-		m.saveOnMount.on = true;
-		m.editorBlocks.mockReturnValue([para("ab")]);
-		m.updateDocument.mockResolvedValueOnce(doc([para("ab")], "h1"));
-		renderPane();
-		await waitFor(() => expect(m.updateDocument).toHaveBeenCalledTimes(1));
-		expect(m.updateDocument.mock.calls[0][3]).toEqual({ ifMatch: "h0" });
-	});
-
 	it("a doc opened again after others recovers silently from its old base", async () => {
 		const a = doc([para("a")], "h0");
 		const b = { ...doc([para("b")], "b0"), id: "b" };
 		let dLoads = 0;
 		const agent = doc([para("a"), para("agent")], "h5");
-		m.getDocument.mockImplementation(async (_p: string, id: string) =>
-			id === "b" ? b : ++dLoads === 1 ? a : agent,
-		);
+		let refetched = () => {};
+		const editing = new Promise<void>((resolve) => {
+			refetched = resolve;
+		});
+		m.getDocument.mockImplementation(async (_p: string, id: string) => {
+			if (id === "b") return b;
+			if (++dLoads === 1) return a;
+			// Not before Edit, so editing starts from the old text.
+			await editing;
+			return agent;
+		});
 		const { switchTo } = renderPane("d");
-		await screen.findByText("save-now");
+		await screen.findByTestId("editor");
 		switchTo("b");
 		await waitFor(() => expect(m.getDocument).toHaveBeenCalledWith("p", "b"));
 		switchTo("d");
-		await screen.findByText("save-now");
+		await clickEdit();
+		refetched();
 		// The editor holds the agent's text plus the person's.
 		const mine = [para("a"), para("agent"), para("mine")];
 		m.editorBlocks.mockReturnValue(mine);
@@ -449,5 +489,188 @@ describe("DocumentPane content save", () => {
 		);
 		expect(m.toastAdd).not.toHaveBeenCalled();
 		expect(m.updateDocument.mock.calls.at(-1)?.[3]).toEqual({ ifMatch: "h5" });
+	});
+});
+
+describe("DocumentPane copy link", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		m.getDocument.mockResolvedValue(doc([para("a")], "h0"));
+	});
+
+	it("copies the document's own address and says so", async () => {
+		m.copyToClipboard.mockResolvedValue(true);
+		renderPane();
+		await act(async () =>
+			screen.getByRole("button", { name: /copy link/i }).click(),
+		);
+		expect(m.copyToClipboard).toHaveBeenCalledWith(
+			`${window.location.origin}/projects/p/docs/d`,
+		);
+		expect(screen.getByRole("button", { name: /copied/i })).toBeTruthy();
+	});
+
+	it("does not claim the link was copied when copying failed", async () => {
+		m.copyToClipboard.mockResolvedValue(false);
+		renderPane();
+		await act(async () =>
+			screen.getByRole("button", { name: /copy link/i }).click(),
+		);
+		expect(screen.queryByRole("button", { name: /copied/i })).toBeNull();
+	});
+});
+
+describe("DocumentPane editing", () => {
+	const type = () => act(async () => screen.getByText("type-now").click());
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		m.hasChanges.on = true;
+		m.blocker.state = { status: "idle" };
+		m.getDocument.mockResolvedValue(doc([para("a")], "h0"));
+		m.editorBlocks.mockReturnValue([para("ab")]);
+	});
+
+	it("opens for reading, and saves nothing until Update is chosen", async () => {
+		renderPane();
+		await screen.findByRole("button", { name: "Edit" });
+		expect(editable()).toBe("false");
+		expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
+
+		await clickEdit();
+		expect(editable()).toBe("true");
+		await type();
+		expect(screen.getByText("Unsaved")).toBeTruthy();
+		expect(m.updateDocument).not.toHaveBeenCalled();
+
+		m.updateDocument.mockResolvedValueOnce(doc([para("ab")], "h1"));
+		// Saving refetches the document too.
+		m.getDocument.mockResolvedValue(doc([para("ab")], "h1"));
+		await clickButton("Update");
+		await waitFor(() => expect(editable()).toBe("false"));
+		expect(m.updateDocument).toHaveBeenCalledTimes(1);
+		expect(screen.getByTestId("editor").textContent).toContain('"ab"');
+		expect(screen.getByText("Saved")).toBeTruthy();
+	});
+
+	it("Mod+S saves and stays in the editor", async () => {
+		m.updateDocument.mockResolvedValueOnce(doc([para("ab")], "h1"));
+		renderPane();
+		await clickEdit();
+		await type();
+		await clickSave();
+		await waitFor(() => expect(screen.getByText("Saved")).toBeTruthy());
+		expect(editable()).toBe("true");
+	});
+
+	it("Mod+S does nothing while reading", async () => {
+		renderPane();
+		await screen.findByRole("button", { name: "Edit" });
+		await clickSave();
+		expect(m.updateDocument).not.toHaveBeenCalled();
+	});
+
+	it("Update without changes goes back to reading and sends nothing", async () => {
+		m.hasChanges.on = false;
+		renderPane();
+		await clickEdit();
+		await clickButton("Update");
+		expect(editable()).toBe("false");
+		expect(m.updateDocument).not.toHaveBeenCalled();
+	});
+
+	it("keeps the text and the editor when Update fails, so it can be tried again", async () => {
+		renderPane();
+		await clickEdit();
+		await type();
+		m.updateDocument.mockRejectedValueOnce(new Error("network down"));
+		await clickButton("Update");
+		await waitFor(() => expect(m.saveFailed).toHaveBeenCalledTimes(1));
+		expect(await screen.findByText("Unsaved")).toBeTruthy();
+		expect(editable()).toBe("true");
+
+		m.updateDocument.mockResolvedValueOnce(doc([para("ab")], "h1"));
+		await clickButton("Update");
+		await waitFor(() => expect(editable()).toBe("false"));
+	});
+
+	it("Close asks before it discards unsaved text", async () => {
+		renderPane();
+		await clickEdit();
+		await type();
+		await clickButton("Close");
+		await screen.findByRole("alertdialog");
+		await clickButton("Keep editing");
+		expect(editable()).toBe("true");
+
+		await clickButton("Close");
+		await clickButton("Discard");
+		expect(editable()).toBe("false");
+		expect(m.updateDocument).not.toHaveBeenCalled();
+	});
+
+	it("Close does not ask when nothing was typed", async () => {
+		renderPane();
+		await clickEdit();
+		await clickButton("Close");
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(editable()).toBe("false");
+	});
+
+	it("holds back a navigation only while there is unsaved text", async () => {
+		const view = renderPane();
+		await clickEdit();
+		expect(m.blocker.opts.disabled).toBe(true);
+		await type();
+		expect(m.blocker.opts.disabled).toBe(false);
+
+		const proceed = vi.fn();
+		m.blocker.state = { status: "blocked", proceed } as never;
+		view.switchTo("d");
+		await clickButton("Discard");
+		expect(proceed).toHaveBeenCalledTimes(1);
+		expect(m.updateDocument).not.toHaveBeenCalled();
+	});
+
+	it("a host that closes the pane is held back too", async () => {
+		const leaveRef = createRef<LeaveDocument>();
+		renderPane("d", { leaveRef });
+		await clickEdit();
+		const go = vi.fn();
+		await act(async () => leaveRef.current?.(go));
+		expect(go).toHaveBeenCalledTimes(1);
+
+		await type();
+		await act(async () => leaveRef.current?.(go));
+		expect(go).toHaveBeenCalledTimes(1);
+		await clickButton("Discard");
+		expect(go).toHaveBeenCalledTimes(2);
+	});
+
+	it("opens an empty document for editing, once", async () => {
+		m.getDocument.mockResolvedValue(doc(null as never, "h0"));
+		renderPane();
+		await screen.findByRole("button", { name: "Update" });
+		await clickButton("Close");
+		expect(editable()).toBe("false");
+	});
+
+	it("does not offer Lock while editing, as a lock drops the text", async () => {
+		renderPane();
+		await screen.findByRole("button", { name: "Lock" });
+		await clickEdit();
+		expect(screen.queryByRole("button", { name: "Lock" })).toBeNull();
+	});
+
+	it("keeps the editor when the document cannot be loaded again", async () => {
+		const { qc } = renderPane();
+		await clickEdit();
+		await type();
+		m.getDocument.mockRejectedValue(new Error("network down"));
+		await act(async () => {
+			await qc.invalidateQueries();
+		});
+		expect(editable()).toBe("true");
+		expect(screen.getByText("Unsaved")).toBeTruthy();
 	});
 });

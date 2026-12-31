@@ -1166,6 +1166,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "編集",
+			"update": "更新",
+			"close": "閉じる",
+			"discardDescription": "前回の更新以降の変更は保存されません。ほかの人が一緒に編集している場合、入力した内容はその人のエディターに残ります。",
 			"unsaved": "未保存",
 			"saving": "保存中…",
 			"saved": "保存しました",
@@ -1175,6 +1179,19 @@
 				"title": "他の誰かがこのドキュメントを変更しました",
 				"description": "相手の変更を入力内容と統合できませんでした。入力した内容はそのまま残っていますが、まだ保存されていません。自分の版を残すと相手の版が置き換えられます。相手の版はアクティビティ履歴に残ります。",
 				"keepMine": "自分の版を残す"
+			},
+			"askToComplete": {
+				"title": "チームメンバーに完成を依頼",
+				"description": "このドキュメントへのリンク付きのタスクと通知が相手に届きます。",
+				"member": "チームメンバー",
+				"memberPlaceholder": "チームメンバーを選択",
+				"message": "メッセージ（任意）",
+				"messagePlaceholder": "何が不足していて、何を書く必要がありますか？",
+				"dueDate": "期限（任意）",
+				"taskTitle": "「{{title}}」を完成させる",
+				"submit": "タスクを作成",
+				"created": "{{name}} さんのタスクを作成しました",
+				"openTask": "タスクを開く"
 			}
 		},
 		"activity": {
@@ -1307,7 +1324,11 @@
 			},
 			"docsWrite": {
 				"label": "ドキュメントの編集",
-				"description": "ドキュメントとフォルダの作成・更新・削除を行います"
+				"description": "ドキュメントとフォルダの作成・更新・移動を行います"
+			},
+			"docsDelete": {
+				"label": "ドキュメントの削除",
+				"description": "ドキュメントとドキュメントフォルダを削除します"
 			},
 			"agentsRead": {
 				"label": "エージェントの閲覧",

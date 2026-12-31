@@ -34,12 +34,13 @@ export function useFileWriteAccess(
 }
 
 /**
- * Whether the caller may change documentation in a project: docs:write on it.
- * Files in the Documentation folder need this as well as files:write.
+ * What the caller may do to documentation in a project: docs:write to change
+ * it, docs:delete to delete documents and folders. Files in the Documentation
+ * folder need docs:write as well as files:write.
  */
-export function useDocsWriteAccess(
+export function useDocsAccess(
 	scopes: readonly FileScope[],
-): (scope: FileScope) => boolean {
+): (scope: FileScope, action: "docs:write" | "docs:delete") => boolean {
 	const projectIds = [
 		...new Set(
 			scopes.map((s) => s.projectId).filter((id): id is string => !!id),
@@ -51,7 +52,7 @@ export function useDocsWriteAccess(
 	const byProject = new Map(
 		projectIds.map((id, i) => [id, results[i]?.data ?? []] as const),
 	);
-	return (scope) =>
+	return (scope, action) =>
 		!!scope.projectId &&
-		hasAction(byProject.get(scope.projectId) ?? [], "docs:write");
+		hasAction(byProject.get(scope.projectId) ?? [], action);
 }

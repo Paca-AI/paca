@@ -73,10 +73,25 @@ Feature: Documentation
 
     Scenario: Delete a document
       Given a document named "Temporary Doc" exists in the project
+      And the user is a project admin
       When the user opens the document options for "Temporary Doc"
       And the user selects "Delete"
       And the user confirms the deletion
       Then "Temporary Doc" should no longer appear in the document list
+
+    Scenario: An Editor may change a document but not delete it
+      Given a document and a documentation folder exist in the project
+      And the user is a member of the project with the built-in "Editor" role
+      When the user opens the options of either, in the sidebar or in Files
+      Then deleting should not be offered
+      And the server should refuse to delete the document
+
+    Scenario: A role that may only delete documents is offered just that in the sidebar
+      Given a document exists in the project
+      And the user's role in the project may read and delete documents but not write them
+      When the user opens the options of the document in the sidebar
+      Then only "Delete" should be offered
+      And choosing it should delete the document
 
     Scenario: Member without write permission can view but not edit a document
       Given a document named "Read-Only Doc" exists in the project
@@ -94,10 +109,40 @@ Feature: Documentation
       And the user has navigated to the Docs page of "E2E_DOCS_EDITOR"
       And a document named "E2E_EDITOR_DOC" exists in the project
 
-    Scenario: Editor loads existing document content
+    Scenario: A document opens for reading
       When the user opens the document "E2E_EDITOR_DOC"
-      Then the BlockNote editor should be visible
-      And the document title should be displayed in the page header
+      Then its content and title should be displayed
+      And the editor should not accept text until the user clicks "Edit"
+
+    Scenario: Nothing is saved until Update is chosen
+      Given the user is editing the document "E2E_EDITOR_DOC"
+      When the user adds text and leaves the text field
+      Then the document should be marked "Unsaved"
+      And the stored content should not have the added text
+      When the user clicks "Update"
+      Then the document should be shown for reading with the added text
+      And the stored content should have it too
+
+    Scenario: Leaving with unsaved text asks first, and discarded text stays gone
+      Given the user has typed into the document "E2E_EDITOR_DOC" without saving
+      When the user goes back to the previous page
+      Then the user should be asked whether to discard the changes
+      When the user keeps editing, clicks "Close" and discards the changes
+      Then the stored content should be displayed
+      And editing again should start from the stored content
+
+    Scenario: Text that was not saved is still there after a reload
+      Given the user has typed into the document "E2E_EDITOR_DOC" without saving
+      When the user reloads the page although the browser asks
+      Then the stored content should be displayed
+      When the user clicks "Edit"
+      Then the typed text should be back, marked "Unsaved"
+
+    Scenario: Copy link copies the address of the document
+      When the user opens the document "E2E_EDITOR_DOC"
+      And the user clicks "Copy link"
+      Then the button should say "Copied!"
+      And the clipboard should hold the address of the document
 
     Scenario: User can type content into the editor
       When the user opens the document "E2E_EDITOR_DOC"

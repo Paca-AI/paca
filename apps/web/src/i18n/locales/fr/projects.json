@@ -1168,6 +1168,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "Modifier",
+			"update": "Mettre à jour",
+			"close": "Fermer",
+			"discardDescription": "Les modifications faites depuis la dernière mise à jour ne seront pas enregistrées. Si d’autres personnes modifient le document avec vous, votre texte reste dans leur éditeur.",
 			"unsaved": "Non enregistré",
 			"saving": "Enregistrement…",
 			"saved": "Enregistré",
@@ -1177,6 +1181,19 @@
 				"title": "Quelqu'un d'autre a modifié ce document",
 				"description": "Ses modifications n'ont pas pu être fusionnées avec votre texte. Votre texte est toujours là mais n'est pas enregistré. Garder votre version remplace la sienne, qui reste dans l'historique d'activité.",
 				"keepMine": "Garder ma version"
+			},
+			"askToComplete": {
+				"title": "Demander à un collègue de compléter",
+				"description": "Cette personne reçoit une tâche avec un lien vers ce document, ainsi qu'une notification.",
+				"member": "Membre de l'équipe",
+				"memberPlaceholder": "Choisir un membre de l'équipe",
+				"message": "Message (facultatif)",
+				"messagePlaceholder": "Que manque-t-il et que faut-il couvrir ?",
+				"dueDate": "Date d'échéance (facultative)",
+				"taskTitle": "Compléter « {{title}} »",
+				"submit": "Créer la tâche",
+				"created": "Tâche créée pour {{name}}",
+				"openTask": "Ouvrir la tâche"
 			}
 		},
 		"activity": {
@@ -1309,7 +1326,11 @@
 			},
 			"docsWrite": {
 				"label": "Modifier les documents",
-				"description": "Créer, mettre à jour et supprimer des documents et dossiers"
+				"description": "Créer, mettre à jour et déplacer des documents et dossiers"
+			},
+			"docsDelete": {
+				"label": "Supprimer les documents",
+				"description": "Supprimer des documents et des dossiers de documentation"
 			},
 			"agentsRead": {
 				"label": "Voir les agents",

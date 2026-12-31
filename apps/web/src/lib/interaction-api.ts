@@ -998,6 +998,7 @@ export async function createTask(
 		parent_task_id?: string | null;
 		start_date?: string | null;
 		due_date?: string | null;
+		description?: unknown[] | null;
 	},
 ): Promise<Task> {
 	const { data } = await apiClient.instance.post<SuccessEnvelope<Task>>(

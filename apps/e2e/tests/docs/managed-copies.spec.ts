@@ -18,6 +18,7 @@ import {
 	authRequest,
 	BASE_URL,
 	createProject,
+	editDocument,
 	newRunId,
 	signIn,
 } from "../helpers/e2e-api";
@@ -99,13 +100,10 @@ const editorOf = (page: Page) => page.locator(".bn-editor").first();
 const banner = (page: Page) =>
 	page.getByRole("region", { name: new RegExp(`^${COPY_OF}`) });
 
-/** The editor accepts typing (and, for a managed copy, is not locked). */
-async function expectEditable(page: Page, editable: boolean) {
-	await expect(editorOf(page)).toHaveAttribute(
-		"contenteditable",
-		editable ? "true" : "false",
-		{ timeout: 15_000 },
-	);
+async function expectReadOnly(page: Page) {
+	await expect(editorOf(page)).toHaveAttribute("contenteditable", "false", {
+		timeout: 15_000,
+	});
 }
 
 /** A second, independent browser session signed in as the admin. */
@@ -206,7 +204,7 @@ test.describe("Managed copies", () => {
 		await expect(
 			banner(page).getByRole("button", { name: "Lock" }),
 		).toBeVisible();
-		await expectEditable(page, true);
+		await editDocument(page);
 
 		// The tree marks the copy; the marker's text is part of the row's name.
 		await openSidebarOnPhone(page);
@@ -218,7 +216,7 @@ test.describe("Managed copies", () => {
 		await page.goto(`${BASE_URL}/projects/${projectId}/docs/${plain.id}`);
 		await expect(editorOf(page)).toContainText("Plain text");
 		await expect(page.getByText(/^Copy of /)).toHaveCount(0);
-		await expectEditable(page, true);
+		await editDocument(page);
 		await openSidebarOnPhone(page);
 		await expect(
 			page.getByRole("button", { name: "Plain", exact: true }),
@@ -237,7 +235,7 @@ test.describe("Managed copies", () => {
 
 		await expect(banner(page)).toContainText(LOCKED_TEXT);
 		await expect(editorOf(page)).toContainText("Pushed text");
-		await expectEditable(page, false);
+		await expectReadOnly(page);
 
 		// Unlocking brings editing back without a reload.
 		await banner(page).getByRole("button", { name: "Unlock" }).click();
@@ -245,7 +243,7 @@ test.describe("Managed copies", () => {
 		await expect(
 			banner(page).getByRole("button", { name: "Lock" }),
 		).toBeVisible();
-		await expectEditable(page, true);
+		await editDocument(page);
 
 		await typeAtEnd(page, " edited-in-paca");
 		await page.keyboard.press("Control+s");
@@ -280,17 +278,17 @@ test.describe("Managed copies", () => {
 				await expect(editorOf(p)).toContainText("Pushed text", {
 					timeout: 20_000,
 				});
-				await expectEditable(p, true);
 			}
+			await editDocument(other.page);
 
-			// One browser locks it: both turn read-only, the other one through
+			// One browser locks it: the one that edits it turns read-only through
 			// the realtime event.
 			await banner(page).getByRole("button", { name: "Lock" }).click();
 			for (const p of [page, other.page]) {
 				await expect(banner(p)).toContainText(LOCKED_TEXT, {
 					timeout: 15_000,
 				});
-				await expectEditable(p, false);
+				await expectReadOnly(p);
 			}
 
 			// A push while it is locked reaches both open editors.
@@ -308,7 +306,7 @@ test.describe("Managed copies", () => {
 			// the stored content: what one types shows up live in the other.
 			await banner(other.page).getByRole("button", { name: "Unlock" }).click();
 			for (const p of [page, other.page]) {
-				await expectEditable(p, true);
+				await editDocument(p);
 				await expect(editorOf(p)).toContainText("Second push");
 				await expect(editorOf(p)).not.toContainText("Pushed text");
 			}
@@ -333,7 +331,7 @@ test.describe("Managed copies", () => {
 		await expect(editorOf(page)).toContainText("Pushed text", {
 			timeout: 20_000,
 		});
-		await expectEditable(page, true);
+		await editDocument(page);
 
 		// Hold the content save until the document has been locked, so the
 		// server answers it with 409 DOC_LOCKED.
@@ -368,11 +366,11 @@ test.describe("Managed copies", () => {
 			timeout: 15_000,
 		});
 		await expect(banner(page)).toContainText(LOCKED_TEXT);
-		await expectEditable(page, false);
+		await expectReadOnly(page);
 		// The rejected edit is not left on screen.
 		await expect(editorOf(page)).not.toContainText("lost-edit");
 
-		// Past the autosave delay (3 s): no retry and no second save.
+		// No retry and no second save.
 		await page.waitForTimeout(4_000);
 		expect(contentSaves).toHaveLength(1);
 		expect(
@@ -380,61 +378,26 @@ test.describe("Managed copies", () => {
 		).not.toContain("lost-edit");
 	});
 
-	test("locking with an unsaved edit takes one click and keeps the edit", async ({
+	test("Lock is offered once the document is no longer being edited", async ({
 		page,
 		request,
 	}) => {
-		const projectId = await newProject(request, "LOCKSAVE");
+		const projectId = await newProject(request, "LOCKEDIT");
 		const copy = await pushCopy(request, projectId, "Plan", { lock: false });
 
 		await signIn(page);
 		await page.goto(`${BASE_URL}/projects/${projectId}/docs/${copy.id}`);
-		await expect(editorOf(page)).toContainText("Pushed text", {
-			timeout: 20_000,
-		});
-		await expectEditable(page, true);
-
-		// Hold the content save, and note the order the page sends its writes.
-		const sent: ("content" | "lock")[] = [];
-		const held: (() => Promise<void>)[] = [];
-		await page.route(
-			`**/api/v1/projects/${projectId}/docs/${copy.id}`,
-			async (route) => {
-				const req = route.request();
-				const body = req.postData() ?? "";
-				if (req.method() !== "PATCH") return route.continue();
-				if (body.includes('"source_locked"')) {
-					sent.push("lock");
-					return route.continue();
-				}
-				if (!body.includes('"content"')) return route.continue();
-				sent.push("content");
-				held.push(() => route.continue());
-			},
-		);
+		await editDocument(page);
+		// Locking would drop the text being typed.
+		const lock = banner(page).getByRole("button", { name: "Lock" });
+		await expect(lock).toHaveCount(0);
 
 		await typeAtEnd(page, " kept-edit");
-
-		// Press on Lock: the editor loses focus and saves. Release only once
-		// that save is in flight, as a person's click does.
-		const lock = banner(page).getByRole("button", { name: "Lock" });
-		const box = await lock.boundingBox();
-		if (!box) throw new Error("Lock button is not on screen");
-		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-		await page.mouse.down();
-		await expect.poll(() => held.length, { timeout: 10_000 }).toBe(1);
-		await page.mouse.up();
-
-		// The lock waits for the save instead of racing it.
-		await page.waitForTimeout(500);
-		expect(sent).toEqual(["content"]);
-		for (const go of held.splice(0)) await go();
-
+		await page.getByRole("button", { name: "Update", exact: true }).click();
+		await lock.click();
 		await expect(banner(page)).toContainText(LOCKED_TEXT, { timeout: 15_000 });
-		await expectEditable(page, false);
-		expect(sent).toEqual(["content", "lock"]);
-		await expect(page.getByText(NOT_SAVED_TEXT)).toHaveCount(0);
 		await expect(editorOf(page)).toContainText("kept-edit");
+		await expect(page.getByText(NOT_SAVED_TEXT)).toHaveCount(0);
 		const stored = await readDoc(request, projectId, copy.id);
 		expect(JSON.stringify(stored.content)).toContain("kept-edit");
 	});

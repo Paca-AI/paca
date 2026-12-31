@@ -421,6 +421,8 @@ function DocsDocRow({
 	canWrite: boolean;
 	depth: number;
 }) {
+	const canDelete =
+		useProjectPermissions(projectId).hasProjectPermission("docs:delete");
 	const { t } = useTranslation("appShell");
 	const { t: tProjects } = useTranslation("projects");
 	const managedCopyLabel = useManagedCopyLabel();
@@ -556,7 +558,7 @@ function DocsDocRow({
 					)}
 				</button>
 
-				{canWrite && !renaming && (
+				{(canWrite || canDelete) && !renaming && (
 					<DropdownMenu>
 						<DropdownMenuTrigger
 							className="opacity-0 group-hover:opacity-100 flex size-5 shrink-0 items-center justify-center rounded text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent/60 transition-all duration-150"
@@ -565,64 +567,72 @@ function DocsDocRow({
 							<MoreHorizontal className="size-3" />
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="start" className="w-36">
-							<DropdownMenuItem
-								// A locked managed copy's title comes from its repository.
-								// It stays focusable and hoverable so the reason can be read.
-								disabled={doc.source_locked}
-								className={
-									doc.source_locked
-										? "data-disabled:pointer-events-auto"
-										: undefined
-								}
-								title={
-									doc.source_locked
-										? tProjects("docs.managedCopy.locked")
-										: undefined
-								}
-								onClick={(e) => {
-									e.stopPropagation();
-									setRenameError(null);
-									setRenaming(true);
-								}}
-							>
-								<Pencil className="size-3.5 mr-2" />
-								{t("docs.rename")}
-								{doc.source_locked && (
-									<span className="sr-only">
-										{tProjects("docs.managedCopy.locked")}
-									</span>
-								)}
-							</DropdownMenuItem>
-							{doc.folder_id && (
-								<DropdownMenuItem
-									onClick={(e) => {
-										e.stopPropagation();
-										moveMutation.mutate({
-											payload: {
-												kind: "doc",
-												id: doc.id,
-												projectId,
-												parentId: doc.folder_id ?? null,
-											},
-											targetFolderId: null,
-										});
-									}}
-								>
-									<CornerLeftUp className="size-3.5 mr-2" />
-									{t("docs.moveToTop")}
-								</DropdownMenuItem>
+							{canWrite && (
+								<>
+									<DropdownMenuItem
+										// A locked managed copy's title comes from its repository.
+										// It stays focusable and hoverable so the reason can be read.
+										disabled={doc.source_locked}
+										className={
+											doc.source_locked
+												? "data-disabled:pointer-events-auto"
+												: undefined
+										}
+										title={
+											doc.source_locked
+												? tProjects("docs.managedCopy.locked")
+												: undefined
+										}
+										onClick={(e) => {
+											e.stopPropagation();
+											setRenameError(null);
+											setRenaming(true);
+										}}
+									>
+										<Pencil className="size-3.5 mr-2" />
+										{t("docs.rename")}
+										{doc.source_locked && (
+											<span className="sr-only">
+												{tProjects("docs.managedCopy.locked")}
+											</span>
+										)}
+									</DropdownMenuItem>
+									{doc.folder_id && (
+										<DropdownMenuItem
+											onClick={(e) => {
+												e.stopPropagation();
+												moveMutation.mutate({
+													payload: {
+														kind: "doc",
+														id: doc.id,
+														projectId,
+														parentId: doc.folder_id ?? null,
+													},
+													targetFolderId: null,
+												});
+											}}
+										>
+											<CornerLeftUp className="size-3.5 mr-2" />
+											{t("docs.moveToTop")}
+										</DropdownMenuItem>
+									)}
+								</>
 							)}
-							<DropdownMenuSeparator />
-							<DropdownMenuItem
-								className="text-destructive focus:text-destructive"
-								onClick={(e) => {
-									e.stopPropagation();
-									deleteMutation.mutate();
-								}}
-							>
-								<Trash2 className="size-3.5 mr-2" />
-								{t("docs.delete")}
-							</DropdownMenuItem>
+							{canDelete && (
+								<>
+									{canWrite && <DropdownMenuSeparator />}
+									<DropdownMenuItem
+										className="text-destructive focus:text-destructive"
+										onClick={(e) => {
+											e.stopPropagation();
+											deleteMutation.mutate();
+										}}
+									>
+										<Trash2 className="size-3.5 mr-2" />
+										{t("docs.delete")}
+									</DropdownMenuItem>
+								</>
+							)}
 						</DropdownMenuContent>
 					</DropdownMenu>
 				)}
@@ -675,6 +685,7 @@ function DocsFolderNode({
 	// files:read and adding needs files:read (link) or files:write (upload).
 	const { hasProjectPermission } = useProjectPermissions(projectId);
 	const canReadFiles = hasProjectPermission("files:read");
+	const canDelete = hasProjectPermission("docs:delete");
 	const folderFileCount = useDocFolderFilesQuery(projectId, folder.id, false)
 		.files.length;
 
@@ -838,7 +849,7 @@ function DocsFolderNode({
 					)}
 				</button>
 
-				{canWrite && !renaming && (
+				{(canWrite || canDelete) && !renaming && (
 					<div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
 						<DropdownMenu>
 							<DropdownMenuTrigger
@@ -848,46 +859,54 @@ function DocsFolderNode({
 								<MoreHorizontal className="size-3" />
 							</DropdownMenuTrigger>
 							<DropdownMenuContent align="start" className="w-36">
-								<DropdownMenuItem
-									onClick={(e) => {
-										e.stopPropagation();
-										setRenameError(null);
-										setRenaming(true);
-									}}
-								>
-									<Pencil className="size-3.5 mr-2" />
-									{t("docs.rename")}
-								</DropdownMenuItem>
-								{folder.parent_id && (
-									<DropdownMenuItem
-										onClick={(e) => {
-											e.stopPropagation();
-											moveMutation.mutate({
-												payload: {
-													kind: "folder",
-													id: folder.id,
-													projectId,
-													parentId: folder.parent_id ?? null,
-												},
-												targetFolderId: null,
-											});
-										}}
-									>
-										<CornerLeftUp className="size-3.5 mr-2" />
-										{t("docs.moveToTop")}
-									</DropdownMenuItem>
+								{canWrite && (
+									<>
+										<DropdownMenuItem
+											onClick={(e) => {
+												e.stopPropagation();
+												setRenameError(null);
+												setRenaming(true);
+											}}
+										>
+											<Pencil className="size-3.5 mr-2" />
+											{t("docs.rename")}
+										</DropdownMenuItem>
+										{folder.parent_id && (
+											<DropdownMenuItem
+												onClick={(e) => {
+													e.stopPropagation();
+													moveMutation.mutate({
+														payload: {
+															kind: "folder",
+															id: folder.id,
+															projectId,
+															parentId: folder.parent_id ?? null,
+														},
+														targetFolderId: null,
+													});
+												}}
+											>
+												<CornerLeftUp className="size-3.5 mr-2" />
+												{t("docs.moveToTop")}
+											</DropdownMenuItem>
+										)}
+									</>
 								)}
-								<DropdownMenuSeparator />
-								<DropdownMenuItem
-									className="text-destructive focus:text-destructive"
-									onClick={(e) => {
-										e.stopPropagation();
-										deleteMutation.mutate();
-									}}
-								>
-									<Trash2 className="size-3.5 mr-2" />
-									{t("docs.delete")}
-								</DropdownMenuItem>
+								{canDelete && (
+									<>
+										{canWrite && <DropdownMenuSeparator />}
+										<DropdownMenuItem
+											className="text-destructive focus:text-destructive"
+											onClick={(e) => {
+												e.stopPropagation();
+												deleteMutation.mutate();
+											}}
+										>
+											<Trash2 className="size-3.5 mr-2" />
+											{t("docs.delete")}
+										</DropdownMenuItem>
+									</>
+								)}
 							</DropdownMenuContent>
 						</DropdownMenu>
 					</div>

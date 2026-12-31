@@ -134,6 +134,43 @@ test.describe("A note view is created from the Add view popover", () => {
 	});
 });
 
+test.describe("A note with unsaved text", () => {
+	test.beforeEach(({ request }) => cleanupProjectsByPrefix(request, PREFIX));
+	test.afterEach(({ request }) => cleanupProjectsByPrefix(request, PREFIX));
+
+	test("is not lost by opening another view", async ({ page, request }) => {
+		const projectId = await createProject(request, `${PREFIX}LEAVE_${RUN_ID}`);
+		await createNoteView(request, projectId, "Meeting notes");
+		await createNoteView(request, projectId, "Other notes");
+		await signIn(page);
+		await openBacklog(page, projectId);
+		const view = (name: string) =>
+			page.getByRole("button", { name, exact: true });
+		const editor = page.locator(".bn-editor").first();
+		await view("Meeting notes").click();
+		await expect(editor).toHaveAttribute("contenteditable", "true", {
+			timeout: 10_000,
+		});
+		await editor.click();
+		await page.keyboard.type("Decided on Friday");
+
+		// Its own tab leaves nothing, so nothing is asked.
+		const dialog = page.getByRole("alertdialog");
+		await view("Meeting notes").click();
+		await expect(page.getByText("Unsaved", { exact: true })).toBeVisible();
+		await expect(dialog).toHaveCount(0);
+
+		await view("Other notes").click();
+		await expect(dialog).toContainText("Discard unsaved changes?");
+		await dialog.getByRole("button", { name: "Keep editing" }).click();
+		await expect(editor).toContainText("Decided on Friday");
+
+		await view("Other notes").click();
+		await dialog.getByRole("button", { name: "Discard" }).click();
+		await expect(editor).not.toContainText("Decided on Friday");
+	});
+});
+
 test.describe("The document belongs to its view", () => {
 	let projectId: string;
 	let viewId: string;

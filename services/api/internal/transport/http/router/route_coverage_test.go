@@ -908,6 +908,9 @@ func TestEntityRoutesHonourPerEntityPolicy(t *testing.T) {
 		if c.kind == "task" {
 			actions = append(actions, "tasks:delete", "tasks:comment")
 		}
+		if c.kind == "doc" {
+			actions = append(actions, "docs:delete")
+		}
 		entityActions := append([]string{"conversations:read", "conversations:write"}, actions...)
 		grants := []iam.Grant{projectRole(project,
 			allow(actions, "project/"+project),

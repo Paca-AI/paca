@@ -1166,6 +1166,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "Chỉnh sửa",
+			"update": "Cập nhật",
+			"close": "Đóng",
+			"discardDescription": "Các thay đổi từ lần cập nhật gần nhất sẽ không được lưu. Nếu người khác đang cùng chỉnh sửa, nội dung của bạn vẫn còn trong trình soạn thảo của họ.",
 			"unsaved": "Chưa lưu",
 			"saving": "Đang lưu…",
 			"saved": "Đã lưu",
@@ -1175,6 +1179,19 @@
 				"title": "Có người khác đã thay đổi tài liệu này",
 				"description": "Không thể gộp thay đổi của họ với nội dung bạn đã nhập. Nội dung của bạn vẫn còn ở đây nhưng chưa được lưu. Giữ phiên bản của bạn sẽ thay thế phiên bản của họ, phiên bản đó vẫn nằm trong lịch sử hoạt động.",
 				"keepMine": "Giữ phiên bản của tôi"
+			},
+			"askToComplete": {
+				"title": "Nhờ đồng đội hoàn thiện",
+				"description": "Họ nhận được một nhiệm vụ có liên kết đến tài liệu này và một thông báo.",
+				"member": "Thành viên nhóm",
+				"memberPlaceholder": "Chọn một thành viên nhóm",
+				"message": "Lời nhắn (không bắt buộc)",
+				"messagePlaceholder": "Còn thiếu gì và cần trình bày những gì?",
+				"dueDate": "Ngày đến hạn (không bắt buộc)",
+				"taskTitle": "Hoàn thiện “{{title}}”",
+				"submit": "Tạo nhiệm vụ",
+				"created": "Đã tạo nhiệm vụ cho {{name}}",
+				"openTask": "Mở nhiệm vụ"
 			}
 		},
 		"activity": {
@@ -1307,7 +1324,11 @@
 			},
 			"docsWrite": {
 				"label": "Sửa tài liệu",
-				"description": "Tạo, cập nhật và xóa tài liệu và thư mục"
+				"description": "Tạo, cập nhật và di chuyển tài liệu và thư mục"
+			},
+			"docsDelete": {
+				"label": "Xóa tài liệu",
+				"description": "Xóa tài liệu và thư mục tài liệu"
 			},
 			"agentsRead": {
 				"label": "Xem agent",

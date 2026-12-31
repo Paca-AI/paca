@@ -1167,6 +1167,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "Edit",
+			"update": "Update",
+			"close": "Close",
+			"discardDescription": "Changes made since the last update will not be saved. If others are editing with you, your text stays in their editor.",
 			"unsaved": "Unsaved",
 			"saving": "Saving…",
 			"saved": "Saved",
@@ -1176,6 +1180,19 @@
 				"title": "Someone else changed this document",
 				"description": "Their changes could not be merged with what you typed. Your text is still here and is not saved. Keeping your version replaces theirs, which stays in the activity history.",
 				"keepMine": "Keep my version"
+			},
+			"askToComplete": {
+				"title": "Ask a teammate to complete",
+				"description": "They get a task with a link to this document, and a notification.",
+				"member": "Team member",
+				"memberPlaceholder": "Choose a team member",
+				"message": "Message (optional)",
+				"messagePlaceholder": "What is missing, and what should it cover?",
+				"dueDate": "Due date (optional)",
+				"taskTitle": "Complete “{{title}}”",
+				"submit": "Create task",
+				"created": "Task created for {{name}}",
+				"openTask": "Open task"
 			}
 		},
 		"activity": {
@@ -1308,7 +1325,11 @@
 			},
 			"docsWrite": {
 				"label": "Edit Documents",
-				"description": "Create, update, and delete documents and folders"
+				"description": "Create, update, and move documents and folders"
+			},
+			"docsDelete": {
+				"label": "Delete Documents",
+				"description": "Delete documents and documentation folders"
 			},
 			"agentsRead": {
 				"label": "View Agents",

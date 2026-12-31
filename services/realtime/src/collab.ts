@@ -27,11 +27,13 @@
 //
 // Persistence: none here. The room is a live relay; the REST API stays the
 // source of truth. A client saves the block JSON through the normal REST route
-// (debounced / on blur) exactly as before, so MCP, search, exports and every
-// other consumer of the stored content keep working. When the last editor
-// leaves, the room is dropped after a short grace period (or at once, if the
-// stored content changes meanwhile) and the next editor re-seeds it from the
-// stored content.
+// (a doc when the person chooses Update, a task description on blur), so MCP,
+// search, exports and every other consumer of the stored content keep working.
+// When the last editor of a doc closes it, the room is dropped at once: the
+// text was saved or discarded. When the last connection is lost instead, or
+// the room is a task description's, it is dropped after a short grace period
+// (or at once, if the stored content changes meanwhile). The next editor
+// re-seeds it from the stored content.
 //
 // Writes by others: an agent / MCP / script saving through REST while editors
 // are connected is not in the room, and the editors' next save would overwrite
@@ -648,7 +650,13 @@ export class CollabHub {
 		const ref = parseRoomRef(rawRoom);
 		if (!ref) return;
 		const room = this.rooms.get(roomName(ref));
-		if (room) this.evict(room, socketId, false);
+		if (!room) return;
+		this.evict(room, socketId, false);
+		// Whoever closes a doc's editor has saved the text or discarded it, so
+		// the last one leaves nothing behind: kept, the room would hand discarded
+		// text to the next editor. A dropped connection (leaveAll) is no such
+		// decision, and a task description is still being saved at this point.
+		if (ref.kind === "doc" && room.members.size === 0) this.dropRoom(room);
 	}
 
 	// leaveAll removes a socket from every room (disconnect).

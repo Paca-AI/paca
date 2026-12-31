@@ -1104,7 +1104,7 @@ func New(deps Deps) http.Handler {
 						r.With(require.Project(iam.ActionDocsRead)).Get("/{folderId}/path", deps.Document.GetFolderPath)
 						r.With(require.Project(iam.ActionDocsWrite)).Post("/", deps.Document.CreateFolder)
 						r.With(require.Project(iam.ActionDocsWrite), require.DocTree(httpmw.DocTreeMove, "folderId")).Patch("/{folderId}", deps.Document.UpdateFolder)
-						r.With(require.Project(iam.ActionDocsWrite), require.DocTree(httpmw.DocTreeTrash, "folderId")).Delete("/{folderId}", deps.Document.DeleteFolder)
+						r.With(require.Project(iam.ActionDocsDelete), require.DocTree(httpmw.DocTreeTrash, "folderId")).Delete("/{folderId}", deps.Document.DeleteFolder)
 					})
 
 					// Documents — search (registered before /{docId} so "search"
@@ -1133,7 +1133,7 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("doc", "docId", resDoc, iam.ActionDocsRead)).Get("/", deps.Document.GetDocument)
 						r.With(require.ProjectEntity("doc", "docId", resDoc, iam.ActionDocsRead)).Get("/markdown", deps.Document.DownloadMarkdown)
 						r.With(require.ProjectEntity("doc", "docId", resDoc, iam.ActionDocsWrite), require.DocChange()).Patch("/", deps.Document.UpdateDocument)
-						r.With(require.ProjectEntity("doc", "docId", resDoc, iam.ActionDocsWrite), require.DocTree(httpmw.DocTreeTrash, "docId")).Delete("/", deps.Document.DeleteDocument)
+						r.With(require.ProjectEntity("doc", "docId", resDoc, iam.ActionDocsDelete), require.DocTree(httpmw.DocTreeTrash, "docId")).Delete("/", deps.Document.DeleteDocument)
 
 						// Snapshots
 						r.Route("/snapshots", func(r chi.Router) {
@@ -1725,6 +1725,8 @@ func mountFileRoutes(r chi.Router, h *handler.FileHandler, read, write func(http
 	}
 	// In a project, anything in the Documentation subtree also needs the docs
 	// action (docs:read to look, docs:write to change), on top of files:*.
+	// Trashing or purging a document or a documentation folder also needs
+	// docs:delete on it, which the tree gate below asks.
 	// docs is nil for the general scope, which has no Documentation.
 	docsRead := func(targets ...httpmw.FileTarget) func(http.Handler) http.Handler {
 		if docs == nil {

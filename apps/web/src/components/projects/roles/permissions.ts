@@ -179,6 +179,12 @@ export const PROJECT_KNOWN_PERMISSIONS = [
 		descriptionKey: "roles.permissions.docsWrite.description",
 		domain: "docs",
 	},
+	{
+		key: "docs:delete",
+		labelKey: "roles.permissions.docsDelete.label",
+		descriptionKey: "roles.permissions.docsDelete.description",
+		domain: "docs",
+	},
 	// agents
 	{
 		key: "agents:read",

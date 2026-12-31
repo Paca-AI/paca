@@ -1168,6 +1168,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "Editar",
+			"update": "Actualizar",
+			"close": "Cerrar",
+			"discardDescription": "Los cambios hechos desde la última actualización no se guardarán. Si otras personas están editando contigo, tu texto sigue en su editor.",
 			"unsaved": "Sin guardar",
 			"saving": "Guardando…",
 			"saved": "Guardado",
@@ -1177,6 +1181,19 @@
 				"title": "Alguien más cambió este documento",
 				"description": "Sus cambios no se pudieron combinar con lo que escribiste. Tu texto sigue aquí y no está guardado. Si conservas tu versión, reemplaza la suya, que queda en el historial de actividad.",
 				"keepMine": "Conservar mi versión"
+			},
+			"askToComplete": {
+				"title": "Pedir a un compañero que lo complete",
+				"description": "Recibe una tarea con un enlace a este documento y una notificación.",
+				"member": "Miembro del equipo",
+				"memberPlaceholder": "Elige un miembro del equipo",
+				"message": "Mensaje (opcional)",
+				"messagePlaceholder": "¿Qué falta y qué debería incluir?",
+				"dueDate": "Fecha límite (opcional)",
+				"taskTitle": "Completar «{{title}}»",
+				"submit": "Crear tarea",
+				"created": "Tarea creada para {{name}}",
+				"openTask": "Abrir tarea"
 			}
 		},
 		"activity": {
@@ -1309,7 +1326,11 @@
 			},
 			"docsWrite": {
 				"label": "Editar documentos",
-				"description": "Crear, actualizar y eliminar documentos y carpetas"
+				"description": "Crear, actualizar y mover documentos y carpetas"
+			},
+			"docsDelete": {
+				"label": "Eliminar documentos",
+				"description": "Eliminar documentos y carpetas de documentación"
 			},
 			"agentsRead": {
 				"label": "Ver agentes",

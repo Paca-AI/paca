@@ -23,6 +23,7 @@ import {
 	cleanupUsersByPrefix,
 	createProject,
 	createUserWithProjectPermissions,
+	editDocument,
 	newRunId,
 	RESTRICTED_PASSWORD,
 	signIn,
@@ -153,25 +154,9 @@ async function typeAtStart(page: Page, text: string) {
 	await page.keyboard.type(text);
 }
 
-/**
- * Holds back this page's saves (the debounced PATCH of the doc or task) so its
- * edits stay "live only" in the room, as they are during the first seconds of
- * typing. Returns a function that lets them through.
- */
-async function holdSaves(page: Page) {
-	const held: (() => Promise<void>)[] = [];
-	let holding = true;
-	await page.route(/\/(docs|tasks)\/[0-9a-f-]{36}$/, async (route) => {
-		if (!holding || route.request().method() !== "PATCH") {
-			return route.continue();
-		}
-		held.push(() => route.continue());
-	});
-	return async () => {
-		holding = false;
-		for (const go of held.splice(0)) await go();
-	};
-}
+/** Saves a doc with its Update button. */
+const update = (page: Page) =>
+	page.getByRole("button", { name: "Update", exact: true }).click();
 
 /** Types at the end of the editor's n-th block (0-based). */
 async function typeInBlock(page: Page, n: number, text: string) {
@@ -180,7 +165,7 @@ async function typeInBlock(page: Page, n: number, text: string) {
 	await page.keyboard.type(text);
 }
 
-/** A doc with the given paragraphs, opened by both members. */
+/** A doc with the given paragraphs, being edited by both members. */
 async function openDocAsBoth(
 	request: APIRequestContext,
 	playwright: Parameters<typeof createUserWithProjectPermissions>[1],
@@ -197,6 +182,7 @@ async function openDocAsBoth(
 	const a = await openAs(browser, ann, url);
 	const b = await openAs(browser, bob, url);
 	for (const { page } of [a, b]) {
+		await editDocument(page);
 		await expect(editorOf(page)).toContainText(texts[0] ?? "", {
 			timeout: 20_000,
 		});
@@ -255,6 +241,7 @@ test.describe("Collaborative editing", () => {
 		try {
 			// Whoever joined first seeded the room; the second must not add it again.
 			for (const { page } of [a, b]) {
+				await editDocument(page);
 				await expect(editorOf(page)).toContainText(seed, { timeout: 20_000 });
 				expect(
 					await editorOf(page).getByText(seed, { exact: false }).count(),
@@ -276,7 +263,10 @@ test.describe("Collaborative editing", () => {
 				.poll(async () => plainText(a.page), { timeout: 10_000 })
 				.toBe(await plainText(b.page));
 
-			// The REST copy (read by MCP, search, exports) holds both edits.
+			// The REST copy (read by MCP, search, exports) holds neither edit until
+			// one of them chooses Update, and then both.
+			expect(await storedDoc(request, projectId, docId)).not.toContain("from-");
+			await update(b.page);
 			await expect
 				.poll(
 					async () => {
@@ -344,8 +334,7 @@ test.describe("Collaborative editing", () => {
 				[first, second],
 			);
 			try {
-				// Ann types into the first paragraph; her save is held back.
-				const releaseSaves = await holdSaves(a.page);
+				// Ann types into the first paragraph.
 				await typeAtStart(a.page, "LIVE-");
 				await expect
 					.poll(() => plainText(b.page), { timeout: 15_000 })
@@ -362,11 +351,8 @@ test.describe("Collaborative editing", () => {
 					expect(await plainText(page)).not.toContain(second);
 				}
 
-				// The held PATCH may carry her text from before the merge, and a
-				// remote-only change is never saved by a client, so make one more
-				// local edit: its save holds the whole merged document.
-				await releaseSaves();
-				await typeInBlock(a.page, 0, "!");
+				// Her save holds the whole merged document.
+				await update(a.page);
 				await expect
 					.poll(() => storedDoc(request, projectId, docId), {
 						timeout: 20_000,
@@ -410,6 +396,7 @@ test.describe("Collaborative editing", () => {
 
 				// Her next save keeps the agent's text instead of reverting it.
 				await typeInBlock(a.page, 0, "!");
+				await update(a.page);
 				await expect
 					.poll(() => storedDoc(request, projectId, docId), {
 						timeout: 20_000,
@@ -439,9 +426,8 @@ test.describe("Collaborative editing", () => {
 				[first, second],
 			);
 			try {
-				// Ann is editing the first paragraph (save held back) when the agent
-				// puts a new paragraph in front of it.
-				const releaseSaves = await holdSaves(a.page);
+				// Ann is editing the first paragraph when the agent puts a new
+				// paragraph in front of it.
 				await typeAtStart(a.page, "LIVE-");
 				await expect
 					.poll(() => plainText(b.page), { timeout: 15_000 })
@@ -456,7 +442,6 @@ test.describe("Collaborative editing", () => {
 					expect(await editorOf(page).getByText(second).count()).toBe(1);
 					expect(await plainText(page)).toContain(`LIVE-${first}`);
 				}
-				await releaseSaves();
 			} finally {
 				await a.context.close();
 				await b.context.close();
@@ -477,7 +462,6 @@ test.describe("Collaborative editing", () => {
 				[first, second],
 			);
 			try {
-				const releaseSaves = await holdSaves(a.page);
 				await typeInBlock(a.page, 1, "-LIVE");
 				// Bob seeing it proves the realtime service holds it already.
 				await expect
@@ -494,7 +478,7 @@ test.describe("Collaborative editing", () => {
 				}
 				// Her save would undo the agent's change to the block she edited, so
 				// the editor stores nothing, keeps her text and offers to keep it.
-				await releaseSaves();
+				await update(a.page);
 				await expect(
 					a.page.getByText("Someone else changed this document"),
 				).toBeVisible({ timeout: 20_000 });

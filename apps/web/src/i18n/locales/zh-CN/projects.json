@@ -1166,6 +1166,10 @@
 				"title": "You don't have permission to view this document",
 				"description": "Ask a project admin to grant you the docs.read permission."
 			},
+			"edit": "编辑",
+			"update": "更新",
+			"close": "关闭",
+			"discardDescription": "上次更新之后的更改不会保存。如果其他人正在和你一起编辑，你的内容会保留在他们的编辑器中。",
 			"unsaved": "未保存",
 			"saving": "正在保存…",
 			"saved": "已保存",
@@ -1175,6 +1179,19 @@
 				"title": "其他人修改了此文档",
 				"description": "他们的修改无法与你输入的内容合并。你的内容仍在这里,但尚未保存。保留你的版本会替换他们的版本,他们的版本仍保留在活动记录中。",
 				"keepMine": "保留我的版本"
+			},
+			"askToComplete": {
+				"title": "请同事完善文档",
+				"description": "对方会收到一个带有此文档链接的任务和一条通知。",
+				"member": "团队成员",
+				"memberPlaceholder": "选择团队成员",
+				"message": "留言（可选）",
+				"messagePlaceholder": "缺少什么？应该包含哪些内容？",
+				"dueDate": "截止日期（可选）",
+				"taskTitle": "完善“{{title}}”",
+				"submit": "创建任务",
+				"created": "已为 {{name}} 创建任务",
+				"openTask": "打开任务"
 			}
 		},
 		"activity": {
@@ -1307,7 +1324,11 @@
 			},
 			"docsWrite": {
 				"label": "编辑文档",
-				"description": "创建、更新和删除文档及文件夹"
+				"description": "创建、更新和移动文档及文件夹"
+			},
+			"docsDelete": {
+				"label": "删除文档",
+				"description": "删除文档和文档文件夹"
 			},
 			"agentsRead": {
 				"label": "查看智能体",
