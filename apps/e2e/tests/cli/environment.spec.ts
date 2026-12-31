@@ -8,14 +8,22 @@ import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { expect } from "@playwright/test";
 import { cleanupProjects, newProject, test } from "../helpers/cli-test";
-import { API_URL, authRequest, newRunId } from "../helpers/e2e-api";
+import {
+	API_URL,
+	authRequest,
+	cleanupUsersByPrefix,
+	newRunId,
+} from "../helpers/e2e-api";
 import { stackReachable } from "../helpers/git-stack";
+import { asUser, createPerson } from "../helpers/iam";
 import type { PacaCli } from "../helpers/paca-cli";
 
 const PIXEL = Buffer.from(
 	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg==",
 	"base64",
 );
+
+const USERS = "e2ecli-commented-";
 
 /** Whether the image the compose stack starts sandboxes from is built. */
 function sandboxImage(): boolean {
@@ -60,11 +68,13 @@ test.describe("Environments and page comments from the terminal", () => {
 	});
 	test.afterAll(async ({ request }) => {
 		await cleanupProjects(request, "E");
+		await cleanupUsersByPrefix(request, USERS);
 	});
 
 	test("a sandbox is worked in, commented on, and deleted", async ({
 		cli,
 		request,
+		playwright,
 	}) => {
 		test.setTimeout(420_000);
 		const project = await newProject(cli, "E");
@@ -210,11 +220,41 @@ test.describe("Environments and page comments from the terminal", () => {
 		expect(await viewed()).toMatchObject({ status: "resolved" });
 		await cli.ok("annotation", "reopen", ...at, note.id);
 		expect(await viewed()).toMatchObject({ status: "open" });
-		await cli.ok("annotation", "create-task", ...at, note.id, "--type", "Bug");
-		expect((await viewed()).task_id).toBeTruthy();
+		await authRequest(request);
+		const { username } = await createPerson(
+			request,
+			playwright,
+			`${USERS}${newRunId()}`.toLowerCase(),
+		);
+		await cli.ok("member", "add", "--user", username, "--role", "Editor");
+		await cli.ok(
+			"annotation",
+			"create-task",
+			...at,
+			note.id,
+			"--type",
+			"Bug",
+			"--assignee",
+			username,
+		);
+		const { task_id: taskId } = await viewed();
+		expect(taskId).toBeTruthy();
+		// Being given the task is news, as when it is made on the board.
+		await asUser(playwright, username, (api) =>
+			expect
+				.poll(
+					async () => {
+						const inbox = await api.get(`${API_URL}/users/me/notifications`);
+						return (await inbox.json()).data.items;
+					},
+					{ timeout: 30_000 },
+				)
+				.toContainEqual(
+					expect.objectContaining({ type: "assigned", task_id: taskId }),
+				),
+		);
 
 		// The browser extension takes the screenshot; the command line reads it.
-		await authRequest(request);
 		const annotations = `${API_URL}/projects/${project.id}/environments/${environment.id}/port-forwards/${port.ID}/annotations`;
 		const upload = await request.post(`${annotations}/upload-url`, {
 			data: {

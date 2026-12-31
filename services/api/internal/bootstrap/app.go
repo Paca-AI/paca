@@ -416,6 +416,7 @@ func New(cfg *config.Config) (*App, error) {
 	annotationService := annotationsvc.New(annotationRepo, environmentService, taskService, attachmentRepo, attachmentRepo, storageClient, cfg.Storage.Bucket).
 		WithPublicURL(cfg.Server.PublicURL).
 		WithActivityRecorder(activityService).
+		WithTaskAnnouncements(publisher, taskRepo, taskSnapshot).
 		WithActivityLog(activityRecorder)
 	userService = userService.WithAvatarService(attachmentService)
 	agentService = agentService.WithAvatarService(attachmentService)

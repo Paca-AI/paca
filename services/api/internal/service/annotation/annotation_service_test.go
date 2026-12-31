@@ -2,15 +2,23 @@ package annotationsvc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
+	"log/slog"
+	"reflect"
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 
 	annotationdom "github.com/Paca-AI/api/internal/domain/annotation"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	"github.com/Paca-AI/api/internal/events"
+	"github.com/Paca-AI/api/internal/platform/messaging"
 )
 
 // ---------------------------------------------------------------------------
@@ -428,11 +436,15 @@ func TestCreateTaskFromAnnotation_TransientSetTaskIDFailure_RecoversWithoutDupli
 }
 
 type fakeMover struct {
-	moved map[uuid.UUID]uuid.UUID // file -> task
-	err   error
+	moved  map[uuid.UUID]uuid.UUID // file -> task
+	err    error
+	onMove func()
 }
 
 func (m *fakeMover) MoveFileToTaskFolder(_ context.Context, taskID, fileID uuid.UUID) error {
+	if m.onMove != nil {
+		m.onMove()
+	}
 	m.moved[fileID] = taskID
 	return m.err
 }
@@ -517,6 +529,205 @@ func TestCreateTaskFromAnnotation_RecordsActivity(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// fakeUserSetFields notes what was recorded, and how many activity entries
+// there were at that moment.
+type fakeUserSetFields struct {
+	log   *fakeTaskActivity
+	calls []userSetCall
+}
+
+type userSetCall struct {
+	taskID        uuid.UUID
+	keys          []string
+	entriesBefore int
+}
+
+func (f *fakeUserSetFields) RecordUserSetFields(_ context.Context, taskID uuid.UUID, keys []string) error {
+	f.calls = append(f.calls, userSetCall{taskID, keys, len(f.log.entries)})
+	return errors.New("the task is there, so this must not fail the request")
+}
+
+// newTaskFixture is an annotation with a screenshot and a service that
+// announces the task made from it on an in-memory Redis.
+type newTaskFixture struct {
+	projectID, annotationID uuid.UUID
+	client                  *redis.Client
+	repo                    *fakeAnnotationRepo
+	mover                   *fakeMover
+	log                     *fakeTaskActivity
+	fields                  *fakeUserSetFields
+	svc                     *Service
+}
+
+func newNewTaskFixture(t *testing.T) *newTaskFixture {
+	t.Helper()
+	client := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+	f := &newTaskFixture{projectID: uuid.New(), annotationID: uuid.New(), client: client, log: &fakeTaskActivity{}}
+	fileID := uuid.New()
+	f.repo = &fakeAnnotationRepo{annotations: map[uuid.UUID]*annotationdom.PageAnnotation{
+		f.annotationID: {ID: f.annotationID, ProjectID: f.projectID, Body: "fix this", ScreenshotFileID: &fileID},
+	}}
+	f.mover = &fakeMover{moved: map[uuid.UUID]uuid.UUID{}}
+	f.fields = &fakeUserSetFields{log: f.log}
+	files := &fakeFileFinder{files: map[uuid.UUID]*attachmentdom.File{fileID: {ID: fileID, FileName: "shot.png"}}}
+	f.svc = New(f.repo, nil, &fakeTaskCreator{}, f.mover, files, nil, "test-bucket").
+		WithActivityRecorder(f.log).
+		WithTaskAnnouncements(messaging.NewPublisher(client, slog.New(slog.NewTextHandler(io.Discard, nil))), f.fields, func(task *taskdom.Task) any { return "snapshot of " + task.ID.String() })
+	return f
+}
+
+func (f *newTaskFixture) createTask(in annotationdom.CreateTaskFromAnnotationInput) (*annotationdom.PageAnnotation, error) {
+	return f.createTaskCtx(context.Background(), in)
+}
+
+func (f *newTaskFixture) createTaskCtx(ctx context.Context, in annotationdom.CreateTaskFromAnnotationInput) (*annotationdom.PageAnnotation, error) {
+	return f.svc.CreateTaskFromAnnotation(ctx, f.projectID, uuid.Nil, uuid.Nil, f.annotationID, in)
+}
+
+// assignments are the payloads on the stream that notifies assignees and
+// starts agents, oldest first.
+func (f *newTaskFixture) assignments(t *testing.T) []map[string]string {
+	t.Helper()
+	entries, err := f.client.XRange(context.Background(), events.StreamTaskAssignments, "-", "+").Result()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := []map[string]string{}
+	for _, e := range entries {
+		if e.Values["type"] != "task.assigned" {
+			t.Errorf("event type = %v", e.Values["type"])
+		}
+		var payload map[string]string
+		if err := json.Unmarshal([]byte(e.Values["payload"].(string)), &payload); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, payload)
+	}
+	return out
+}
+
+// Everyone the new task is assigned to is announced, as when the task is made
+// on the board: that is what notifies a person and starts an agent.
+func TestCreateTaskFromAnnotation_AnnouncesEachAssignee(t *testing.T) {
+	f := newNewTaskFixture(t)
+	account, person, agent := uuid.New(), uuid.New(), uuid.New()
+	a, err := f.createTask(annotationdom.CreateTaskFromAnnotationInput{
+		ReporterID: uuid.New(), ActorID: account, AssigneeIDs: []uuid.UUID{person, agent},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []map[string]string{}
+	for _, member := range []uuid.UUID{person, agent} {
+		want = append(want, map[string]string{
+			"task_id": a.TaskID.String(), "project_id": f.projectID.String(),
+			"new_assignee_member_id": member.String(), "actor_id": account.String(),
+		})
+	}
+	if got := f.assignments(t); !reflect.DeepEqual(got, want) {
+		t.Errorf("announced %v, want %v", got, want)
+	}
+}
+
+func TestCreateTaskFromAnnotation_NoAssigneeAnnouncesNothing(t *testing.T) {
+	f := newNewTaskFixture(t)
+	if _, err := f.createTask(annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New(), ActorID: uuid.New()}); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.assignments(t); len(got) != 0 {
+		t.Errorf("announced %v, want nothing", got)
+	}
+}
+
+// An agent reads the task as soon as it is announced, so its screenshot has to
+// be on the task by then.
+func TestCreateTaskFromAnnotation_AnnouncesAfterTheScreenshot(t *testing.T) {
+	f := newNewTaskFixture(t)
+	f.mover.onMove = func() {
+		if got := f.assignments(t); len(got) != 0 {
+			t.Errorf("announced %v before the screenshot was on the task", got)
+		}
+	}
+	in := annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New(), ActorID: uuid.New(), AssigneeIDs: []uuid.UUID{uuid.New()}}
+	if _, err := f.createTask(in); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.mover.moved) != 1 || len(f.assignments(t)) != 1 {
+		t.Errorf("moved %v, announced %v", f.mover.moved, f.assignments(t))
+	}
+}
+
+// Without the link the call fails, and a second try makes another task. Its
+// assignee hears of that one only, so an agent does not do the work twice.
+func TestCreateTaskFromAnnotation_AnnouncesNothingWhenTheLinkFails(t *testing.T) {
+	f := newNewTaskFixture(t)
+	f.repo.setTaskIDFailures = setTaskIDCreationLinkRetries
+	in := annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New(), ActorID: uuid.New(), AssigneeIDs: []uuid.UUID{uuid.New()}}
+	if _, err := f.createTask(in); err == nil {
+		t.Fatal("want the link's error")
+	}
+	if got := f.assignments(t); len(got) != 0 {
+		t.Errorf("announced %v, want nothing", got)
+	}
+}
+
+// From the moment the task exists the rest is done too, whether or not the
+// caller still waits for it.
+func TestCreateTaskFromAnnotation_FinishesWhenTheCallerHangsUp(t *testing.T) {
+	f := newNewTaskFixture(t)
+	ctx, hangUp := context.WithCancel(context.Background())
+	f.mover.onMove = hangUp
+	in := annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New(), ActorID: uuid.New(), AssigneeIDs: []uuid.UUID{uuid.New()}}
+	if _, err := f.createTaskCtx(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.assignments(t); len(got) != 1 {
+		t.Errorf("announced %v, want the assignee", got)
+	}
+}
+
+// Autofill reads the fields a person chose when it hears that the task was
+// created, so a chosen type is recorded before that.
+func TestCreateTaskFromAnnotation_KeepsTheChosenTypeFromAutofill(t *testing.T) {
+	typeID := uuid.New()
+	for name, tc := range map[string]struct {
+		chosen *uuid.UUID
+		want   []string
+	}{
+		"chosen":     {&typeID, []string{"task_type_id"}},
+		"not chosen": {nil, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newNewTaskFixture(t)
+			a, err := f.createTask(annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New(), ActorID: uuid.New(), TaskTypeID: tc.chosen})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want []userSetCall
+			if tc.want != nil {
+				want = []userSetCall{{*a.TaskID, tc.want, 0}}
+			}
+			if !reflect.DeepEqual(f.fields.calls, want) {
+				t.Errorf("recorded %+v, want %+v", f.fields.calls, want)
+			}
+		})
+	}
+}
+
+// Browsers patch the new task into their lists from the entry instead of
+// loading every list again.
+func TestCreateTaskFromAnnotation_SendsTheTaskToClients(t *testing.T) {
+	f := newNewTaskFixture(t)
+	a, err := f.createTask(annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New(), ActorID: uuid.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := f.log.entries[0].Snapshot, any("snapshot of "+a.TaskID.String()); got != want {
+		t.Errorf("snapshot = %v, want %v", got, want)
 	}
 }
 
