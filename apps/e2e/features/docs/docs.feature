@@ -99,6 +99,12 @@ Feature: Documentation
       Then the BlockNote editor should be visible
       And the document title should be displayed in the page header
 
+    Scenario: Copy link copies the address of the document
+      When the user opens the document "E2E_EDITOR_DOC"
+      And the user clicks "Copy link"
+      Then the button should say "Copied!"
+      And the clipboard should hold the address of the document
+
     Scenario: User can type content into the editor
       When the user opens the document "E2E_EDITOR_DOC"
       And the user types "Hello World" into the editor

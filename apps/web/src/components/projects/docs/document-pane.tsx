@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertCircle, Check, Download, MessageSquare } from "lucide-react";
+import {
+	AlertCircle,
+	Check,
+	Download,
+	Link2,
+	MessageSquare,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -15,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import { getHttpStatus, isForbiddenError } from "@/lib/api-error";
+import { copyToClipboard } from "@/lib/clipboard";
 import {
 	type Document,
 	docFolderPathQueryOptions,
@@ -336,6 +343,22 @@ export function DocumentPane({
 		[setDirty],
 	);
 
+	// The link gives no access by itself: someone who cannot open the project
+	// is offered to ask for access instead.
+	const [linkCopied, setLinkCopied] = useState(false);
+	const copyLink = () => {
+		void copyToClipboard(
+			`${window.location.origin}/projects/${projectId}/docs/${docId}`,
+		).then((ok) => {
+			if (!ok) return;
+			setLinkCopied(true);
+			setTimeout(() => setLinkCopied(false), 2000);
+		});
+	};
+	const copyLinkLabel = linkCopied
+		? t("commentDetail.actions.linkCopied")
+		: t("commentDetail.actions.copyLink");
+
 	const togglePanel = (panel: RightPanel) => {
 		setRightPanel((prev) => (prev === panel ? null : panel));
 	};
@@ -450,6 +473,20 @@ export function DocumentPane({
 				}
 			>
 				<Download className="size-3.5" />
+			</Button>
+			<Button
+				variant="ghost"
+				size="icon"
+				className="size-7 text-muted-foreground/90 hover:text-foreground hover:bg-muted/60 transition-all duration-150"
+				title={copyLinkLabel}
+				aria-label={copyLinkLabel}
+				onClick={copyLink}
+			>
+				{linkCopied ? (
+					<Check className="size-3.5 text-success" />
+				) : (
+					<Link2 className="size-3.5" />
+				)}
 			</Button>
 			<Button
 				variant="ghost"

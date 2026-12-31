@@ -425,6 +425,23 @@ test.describe('Document editor', () => {
     await expect(page.locator('[contenteditable="true"]').last()).toBeVisible({ timeout: 10_000 });
   });
 
+  test('Copy link copies the address of the document', async ({ page, context, browserName }) => {
+    // Only Chromium knows these permissions, and only there can the test read the clipboard.
+    if (browserName === 'chromium') {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    }
+    const url = `${BASE_URL}/projects/${projectId}/docs/${doc.id}`;
+    await signIn(page);
+    // Opened with a query, which is not part of the link.
+    await page.goto(`${url}?from=test`);
+
+    await page.getByRole('button', { name: 'Copy link' }).click();
+    await expect(page.getByRole('button', { name: 'Copied!' })).toBeVisible();
+    if (browserName === 'chromium') {
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+    }
+  });
+
   test('User can type content into the editor', async ({ page }) => {
     await signIn(page);
     await page.goto(`${BASE_URL}/projects/${projectId}/docs/${doc.id}`);

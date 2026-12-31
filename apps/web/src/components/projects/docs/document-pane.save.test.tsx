@@ -14,12 +14,14 @@ const m = vi.hoisted(() => ({
 	isPeerSave: vi.fn(() => false),
 	announceSaved: vi.fn(),
 	saveFailed: vi.fn(),
+	copyToClipboard: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({
 	toast: { add: m.toastAdd, close: m.toastClose },
 }));
+vi.mock("@/lib/clipboard", () => ({ copyToClipboard: m.copyToClipboard }));
 vi.mock("@/hooks/use-project-permissions", () => ({
 	useProjectPermissions: () => ({
 		hasProjectPermission: (p: string) => p === "docs:write",
@@ -449,5 +451,33 @@ describe("DocumentPane content save", () => {
 		);
 		expect(m.toastAdd).not.toHaveBeenCalled();
 		expect(m.updateDocument.mock.calls.at(-1)?.[3]).toEqual({ ifMatch: "h5" });
+	});
+});
+
+describe("DocumentPane copy link", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		m.getDocument.mockResolvedValue(doc([para("a")], "h0"));
+	});
+
+	it("copies the document's own address and says so", async () => {
+		m.copyToClipboard.mockResolvedValue(true);
+		renderPane();
+		await act(async () =>
+			screen.getByRole("button", { name: /copy link/i }).click(),
+		);
+		expect(m.copyToClipboard).toHaveBeenCalledWith(
+			`${window.location.origin}/projects/p/docs/d`,
+		);
+		expect(screen.getByRole("button", { name: /copied/i })).toBeTruthy();
+	});
+
+	it("does not claim the link was copied when copying failed", async () => {
+		m.copyToClipboard.mockResolvedValue(false);
+		renderPane();
+		await act(async () =>
+			screen.getByRole("button", { name: /copy link/i }).click(),
+		);
+		expect(screen.queryByRole("button", { name: /copied/i })).toBeNull();
 	});
 });
