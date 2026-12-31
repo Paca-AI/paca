@@ -21,8 +21,10 @@ type SprintService interface {
 	CreateSprint(ctx context.Context, in CreateSprintInput) (*Sprint, error)
 	// UpdateSprint updates the sprint identified by id, verifying it belongs to projectID.
 	UpdateSprint(ctx context.Context, projectID, id uuid.UUID, in UpdateSprintInput) (*Sprint, error)
-	// DeleteSprint removes the sprint identified by id, verifying it belongs to projectID.
-	DeleteSprint(ctx context.Context, projectID, id uuid.UUID) error
+	// DeleteSprint removes the sprint identified by id, verifying it belongs to
+	// projectID. Its tasks go to the backlog, and the history entry each of them
+	// gets is attributed to actorID (an account; nil for none).
+	DeleteSprint(ctx context.Context, projectID, id uuid.UUID, actorID *uuid.UUID) error
 	// CompleteSprint marks a sprint as completed and bulk-moves all non-done
 	// tasks to the sprint specified in CompleteSprintInput (nil = backlog).
 	// Verifies the sprint belongs to projectID before proceeding.

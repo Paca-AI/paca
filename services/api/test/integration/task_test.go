@@ -640,11 +640,11 @@ func (r *fakeSprintRepoIT) UpdateSprint(_ context.Context, s *sprintdom.Sprint) 
 	return nil
 }
 
-func (r *fakeSprintRepoIT) DeleteSprint(_ context.Context, id uuid.UUID) error {
+func (r *fakeSprintRepoIT) DeleteSprint(_ context.Context, id uuid.UUID) ([]*taskdom.Task, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.sprints, id)
-	return nil
+	return nil, nil
 }
 
 // -- fakeTaskRepo: CustomFieldDefinition methods --

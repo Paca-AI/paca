@@ -48,7 +48,9 @@ func (permissiveSprintRepo) UpdateSprintAtomic(_ context.Context, id uuid.UUID, 
 	sp := &sprintdom.Sprint{ID: id}
 	return sp, decide(sp)
 }
-func (permissiveSprintRepo) DeleteSprint(context.Context, uuid.UUID) error { return nil }
+func (permissiveSprintRepo) DeleteSprint(context.Context, uuid.UUID) ([]*taskdom.Task, error) {
+	return nil, nil
+}
 
 var _ sprintdom.SprintRepository = permissiveSprintRepo{}
 

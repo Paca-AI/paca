@@ -244,8 +244,9 @@ func (s *Service) UpdateSprint(ctx context.Context, projectID, id uuid.UUID, in 
 	return sp, nil
 }
 
-// DeleteSprint removes a sprint by ID, verifying it belongs to projectID.
-func (s *Service) DeleteSprint(ctx context.Context, projectID, id uuid.UUID) error {
+// DeleteSprint removes a sprint by ID, verifying it belongs to projectID. Its
+// tasks go to the backlog, and each gets a history entry.
+func (s *Service) DeleteSprint(ctx context.Context, projectID, id uuid.UUID, actorID *uuid.UUID) error {
 	sp, err := s.repo.FindSprintByID(ctx, id)
 	if err != nil {
 		return err
@@ -253,9 +254,14 @@ func (s *Service) DeleteSprint(ctx context.Context, projectID, id uuid.UUID) err
 	if sp.ProjectID != projectID {
 		return sprintdom.ErrSprintNotFound
 	}
-	if err := s.repo.DeleteSprint(ctx, id); err != nil {
+	tasks, err := s.repo.DeleteSprint(ctx, id)
+	if err != nil {
 		return err
 	}
+	// The sprint is gone, so there is no second try that could still record this:
+	// it goes on when the caller hangs up.
+	ctx = context.WithoutCancel(ctx)
+	s.recordMoves(ctx, tasks, taskdom.FieldChange{Field: "sprint", Old: id.String(), New: "", OldName: sp.Name}, taskdom.RecordActivityInput{ActorID: actorID})
 	s.record(ctx, events.TopicSprintDeleted, sp)
 	s.publishSprintActivity(ctx, "sprint_deleted", sp)
 	return nil
@@ -303,7 +309,11 @@ func (s *Service) CompleteSprint(ctx context.Context, projectID, id uuid.UUID, i
 	// Recorded here and not after the status flip: the tasks have moved even if
 	// the flip fails, and a retry finds none of them left to record.
 	// For the same reason it goes on when the caller hangs up.
-	s.recordMoves(context.WithoutCancel(ctx), sp, moved, in)
+	to := ""
+	if in.MoveToSprintID != nil {
+		to = in.MoveToSprintID.String()
+	}
+	s.recordMoves(context.WithoutCancel(ctx), moved, taskdom.FieldChange{Field: "sprint", Old: id.String(), New: to}, taskdom.RecordActivityInput{ActorID: in.ActorID, Origin: in.Origin})
 
 	sp, err = s.repo.UpdateSprintAtomic(ctx, id, func(cur *sprintdom.Sprint) error {
 		if cur.Status == sprintdom.SprintStatusCompleted {
@@ -321,30 +331,19 @@ func (s *Service) CompleteSprint(ctx context.Context, projectID, id uuid.UUID, i
 	return sp, nil
 }
 
-// recordMoves adds to the history of each moved task that its sprint changed,
-// as the task's own update endpoint does (best-effort). It also starts "sprint
-// changed" automations.
-func (s *Service) recordMoves(ctx context.Context, from *sprintdom.Sprint, tasks []*taskdom.Task, in sprintdom.CompleteSprintInput) {
+// recordMoves adds change to the history of each task, as the task's own update
+// endpoint does (best-effort). It also starts "sprint changed" automations. by
+// says who made the change.
+func (s *Service) recordMoves(ctx context.Context, tasks []*taskdom.Task, change taskdom.FieldChange, by taskdom.RecordActivityInput) {
 	if s.taskActivity == nil || len(tasks) == 0 {
 		return
 	}
-	to := ""
-	if in.MoveToSprintID != nil {
-		to = in.MoveToSprintID.String()
-	}
-	content, _ := json.Marshal(map[string]any{
-		"changes": []taskdom.FieldChange{{Field: "sprint", Old: from.ID.String(), New: to}},
-	})
+	entry := by
+	entry.ActivityType = taskdom.ActivityTypeTaskUpdated
+	entry.Content, _ = json.Marshal(map[string]any{"changes": []taskdom.FieldChange{change}})
 	for _, t := range tasks {
-		_ = s.taskActivity.RecordActivity(ctx, taskdom.RecordActivityInput{
-			TaskID:       t.ID,
-			ProjectID:    from.ProjectID,
-			ActorID:      in.ActorID,
-			ActivityType: taskdom.ActivityTypeTaskUpdated,
-			Content:      content,
-			Origin:       in.Origin,
-			Snapshot:     s.taskSnapshot(t),
-		})
+		entry.TaskID, entry.ProjectID, entry.Snapshot = t.ID, t.ProjectID, s.taskSnapshot(t)
+		_ = s.taskActivity.RecordActivity(ctx, entry)
 	}
 }
 

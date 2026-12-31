@@ -171,12 +171,13 @@ function formatValue(value: unknown): string {
 }
 
 /** A change is `{ field, old, new }` on tasks and docs, and just the field's
- *  name on projects and members. Custom field changes have no values. */
+ *  name on projects and members. Custom field changes have no values. When what
+ *  `old` is the ID of was deleted, `old_name` is what it was called. */
 function formatChange(change: unknown): string {
 	if (!isRecord(change) || typeof change.field !== "string") {
 		return formatValue(change);
 	}
-	const before = change.old ?? null;
+	const before = change.old_name || (change.old ?? null);
 	const after = change.new ?? null;
 	if (before === null && after === null) return change.field;
 

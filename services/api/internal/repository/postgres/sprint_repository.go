@@ -13,6 +13,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
+	taskdom "github.com/Paca-AI/api/internal/domain/task"
 )
 
 // --- sqlx model -------------------------------------------------------------
@@ -218,17 +219,46 @@ func (r *SprintRepository) UpdateSprintAtomic(ctx context.Context, id uuid.UUID,
 	return out, nil
 }
 
-// DeleteSprint removes a sprint by ID.
-func (r *SprintRepository) DeleteSprint(ctx context.Context, id uuid.UUID) error {
-	result, err := r.db.ExecContext(ctx, `DELETE FROM sprints WHERE id = $1`, id.String())
+// DeleteSprint removes a sprint by ID, and returns the tasks that were in it.
+func (r *SprintRepository) DeleteSprint(ctx context.Context, id uuid.UUID) ([]*taskdom.Task, error) {
+	var tasks []*taskdom.Task
+	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		// The lock waits for a task that is just being put in the sprint, and
+		// refuses the next one. Without it the foreign key would take such a task
+		// out again (ON DELETE SET NULL) after the tasks were read.
+		var found string
+		err := tx.GetContext(ctx, &found, `SELECT id FROM sprints WHERE id = $1 FOR UPDATE`, id.String())
+		if errors.Is(err, sql.ErrNoRows) {
+			return sprintdom.ErrSprintNotFound
+		}
+		if err != nil {
+			return err
+		}
+		var recs []taskRecord
+		if err := tx.SelectContext(ctx, &recs, `
+			WITH removed AS (
+			  UPDATE tasks SET sprint_id=NULL, updated_at=$2
+			  WHERE sprint_id=$1 AND deleted_at IS NULL
+			  RETURNING *
+			)
+			SELECT `+taskCols+` FROM removed ORDER BY task_number`,
+			id.String(), time.Now(),
+		); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sprints WHERE id = $1`, id.String()); err != nil {
+			return err
+		}
+		tasks, err = NewTaskRepository(r.db).toMovedTasks(ctx, recs)
+		return err
+	})
+	if errors.Is(err, sprintdom.ErrSprintNotFound) {
+		return nil, sprintdom.ErrSprintNotFound
+	}
 	if err != nil {
-		return fmt.Errorf("sprint repo: delete: %w", err)
+		return nil, fmt.Errorf("sprint repo: delete: %w", err)
 	}
-	n, _ := result.RowsAffected()
-	if n == 0 {
-		return sprintdom.ErrSprintNotFound
-	}
-	return nil
+	return tasks, nil
 }
 
 // --- Entity converter -------------------------------------------------------

@@ -82,7 +82,7 @@ func (s *stubSprintSvc) UpdateSprint(ctx context.Context, projectID, id uuid.UUI
 	return &sprintdom.Sprint{ID: id, ProjectID: projectID, Name: in.Name}, nil
 }
 
-func (s *stubSprintSvc) DeleteSprint(ctx context.Context, projectID, id uuid.UUID) error {
+func (s *stubSprintSvc) DeleteSprint(ctx context.Context, projectID, id uuid.UUID, _ *uuid.UUID) error {
 	if s.deleteSprint != nil {
 		return s.deleteSprint(ctx, projectID, id)
 	}
@@ -203,7 +203,7 @@ func TestCachedSprint_DeleteSprint_InvalidatesItem(t *testing.T) {
 		t.Fatalf("GetSprint: %v", err)
 	}
 
-	if err := svc.DeleteSprint(ctx, projectID, sprintID); err != nil {
+	if err := svc.DeleteSprint(ctx, projectID, sprintID, nil); err != nil {
 		t.Fatalf("DeleteSprint: %v", err)
 	}
 

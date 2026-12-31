@@ -25,6 +25,10 @@ import (
 type fakeSprintRepo struct {
 	mu      sync.RWMutex
 	sprints map[uuid.UUID]*sprintdom.Sprint
+	// What DeleteSprint returns.
+	tasksOfDeleted []*taskdom.Task
+	deleteErr      error
+	onDelete       func()
 }
 
 func newFakeSprintRepo() *fakeSprintRepo {
@@ -94,11 +98,17 @@ func (r *fakeSprintRepo) UpdateSprintAtomic(ctx context.Context, id uuid.UUID, d
 	return &cp, nil
 }
 
-func (r *fakeSprintRepo) DeleteSprint(_ context.Context, id uuid.UUID) error {
+func (r *fakeSprintRepo) DeleteSprint(_ context.Context, id uuid.UUID) ([]*taskdom.Task, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.deleteErr != nil {
+		return nil, r.deleteErr
+	}
 	delete(r.sprints, id)
-	return nil
+	if r.onDelete != nil {
+		r.onDelete()
+	}
+	return r.tasksOfDeleted, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -506,7 +516,7 @@ func TestDeleteSprint_OK(t *testing.T) {
 		ProjectID: uuid.New(),
 		Name:      "To Delete",
 	})
-	if err := svc.DeleteSprint(ctx, sp.ProjectID, sp.ID); err != nil {
+	if err := svc.DeleteSprint(ctx, sp.ProjectID, sp.ID, nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	_, err := svc.GetSprint(ctx, sp.ProjectID, sp.ID)
@@ -519,7 +529,7 @@ func TestDeleteSprint_NotFound(t *testing.T) {
 	ctx := context.Background()
 	svc := sprintsvc.New(newFakeSprintRepo(), newFakeTaskRepo(), nil)
 
-	err := svc.DeleteSprint(ctx, uuid.New(), uuid.New())
+	err := svc.DeleteSprint(ctx, uuid.New(), uuid.New(), nil)
 	if err != sprintdom.ErrSprintNotFound {
 		t.Errorf("expected ErrSprintNotFound, got %v", err)
 	}
@@ -740,7 +750,10 @@ type recordedTaskActivity struct {
 	entries []taskdom.RecordActivityInput
 }
 
-func (r *recordedTaskActivity) RecordActivity(_ context.Context, in taskdom.RecordActivityInput) error {
+func (r *recordedTaskActivity) RecordActivity(ctx context.Context, in taskdom.RecordActivityInput) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.entries = append(r.entries, in)
@@ -828,6 +841,58 @@ func TestCompleteSprint_KeepsTheOriginOfAnAutomation(t *testing.T) {
 	if len(activity.entries) != 1 || activity.entries[0].Origin != taskdom.OriginAutomation || activity.entries[0].ActorID != nil {
 		t.Fatalf("entries = %+v, want one with the automation's origin and no actor", activity.entries)
 	}
+}
+
+// Deleting a sprint takes its tasks out of it, finished ones as well, so each
+// gets that history entry. The entry names the sprint: its id leads nowhere now.
+func TestDeleteSprint_RecordsItInEachTask(t *testing.T) {
+	projectID, actor := uuid.New(), uuid.New()
+	repo, activity := newFakeSprintRepo(), &recordedTaskActivity{}
+	svc := sprintsvc.New(repo, newFakeTaskRepo(), nil).WithTaskActivity(activity, func(t *taskdom.Task) any { return *t })
+	sp, _ := svc.CreateSprint(context.Background(), sprintdom.CreateSprintInput{ProjectID: projectID, Name: "Sprint 7"})
+	first, second := &taskdom.Task{ID: uuid.New(), ProjectID: projectID}, &taskdom.Task{ID: uuid.New(), ProjectID: projectID}
+	repo.tasksOfDeleted = []*taskdom.Task{first, second}
+
+	repo.deleteErr = errors.New("no")
+	if err := svc.DeleteSprint(context.Background(), projectID, sp.ID, &actor); !errors.Is(err, repo.deleteErr) {
+		t.Fatalf("err = %v, want the repository's", err)
+	}
+	if len(activity.entries) != 0 {
+		t.Fatalf("recorded %+v for a sprint that is still there", activity.entries)
+	}
+
+	// The sprint is gone, so it is recorded even if the caller hangs up now.
+	ctx, hangUp := context.WithCancel(context.Background())
+	repo.deleteErr, repo.onDelete = nil, hangUp
+	if err := svc.DeleteSprint(ctx, projectID, sp.ID, &actor); err != nil {
+		t.Fatal(err)
+	}
+	content, _ := json.Marshal(map[string]any{"changes": []map[string]string{{"field": "sprint", "old": sp.ID.String(), "new": "", "old_name": "Sprint 7"}}})
+	want := []taskdom.RecordActivityInput{}
+	for _, task := range []*taskdom.Task{first, second} {
+		want = append(want, taskdom.RecordActivityInput{
+			TaskID: task.ID, ProjectID: projectID, ActorID: &actor,
+			ActivityType: taskdom.ActivityTypeTaskUpdated, Snapshot: *task,
+		})
+	}
+	for i := range activity.entries {
+		if !jsonEqual(t, activity.entries[i].Content, content) {
+			t.Errorf("content = %s, want %s", activity.entries[i].Content, content)
+		}
+		activity.entries[i].Content = nil
+	}
+	if !reflect.DeepEqual(activity.entries, want) {
+		t.Errorf("recorded %+v, want %+v", activity.entries, want)
+	}
+}
+
+func jsonEqual(t *testing.T, a, b []byte) bool {
+	t.Helper()
+	var x, y any
+	if err := errors.Join(json.Unmarshal(a, &x), json.Unmarshal(b, &y)); err != nil {
+		t.Fatal(err)
+	}
+	return reflect.DeepEqual(x, y)
 }
 
 func TestCompleteSprint_AlreadyCompleted(t *testing.T) {

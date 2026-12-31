@@ -47,4 +47,17 @@ describe("TaskActivityPane", () => {
 		expect(props.onRevert).toBeTypeOf("function");
 		expect(props.attachmentTaskId).toBe("t1");
 	});
+
+	it("does not offer to go back to a sprint that was deleted", () => {
+		const isRevertable = paneProps({ canEdit: true, canComment: false })
+			.isRevertable as (entry: unknown) => boolean;
+		const entry = (change: object) => ({
+			activity_type: "task.updated",
+			content: {
+				changes: [{ field: "sprint", old: "s1", new: "", ...change }],
+			},
+		});
+		expect(isRevertable(entry({}))).toBe(true);
+		expect(isRevertable(entry({ old_name: "Sprint 7" }))).toBe(false);
+	});
 });

@@ -226,6 +226,8 @@ Feature: Sprint lifecycle management
       Then the user should be taken to the product backlog
       And "E2E_SPRINT_DELETE_DRAFT" should no longer exist
       And "E2E_SPRINT_ORPHAN" should belong to no sprint
+      And its activity log should say it was removed from sprint "E2E_SPRINT_DELETE_DRAFT"
+      And that entry should offer no way to go back to the deleted sprint
 
     Scenario: Cancelling the delete confirmation keeps the sprint
       Given the project has a draft sprint named "E2E_SPRINT_KEEP_DRAFT"
