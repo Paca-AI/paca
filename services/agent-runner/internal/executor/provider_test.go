@@ -205,6 +205,35 @@ func TestResolveProviderEnv_QuickSilverProRoutesThroughOpenAI(t *testing.T) {
 	}
 }
 
+// TestResolveProviderEnv_AIAPINetworkRoutesThroughOpenAI confirms aiapi_network is
+// served by Goose's own openai client, and that its catalog entry carries the
+// path-less base URL OPENAI_HOST needs.
+func TestResolveProviderEnv_AIAPINetworkRoutesThroughOpenAI(t *testing.T) {
+	if _, ok := providerAPIKeyEnvVar["aiapi_network"]; !ok {
+		t.Error("aiapi_network is not in providerAPIKeyEnvVar")
+	}
+	provider, envVar := resolveProviderEnv("aiapi_network")
+	if provider != "openai" || envVar != "OPENAI_API_KEY" {
+		t.Errorf("got (%q, %q), want (openai, OPENAI_API_KEY)", provider, envVar)
+	}
+
+	raw, err := os.ReadFile("../../data/llm_models.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catalog map[string]struct {
+		Models  []string `json:"models"`
+		BaseURL string   `json:"base_url"`
+	}
+	if err := json.Unmarshal(raw, &catalog); err != nil {
+		t.Fatal(err)
+	}
+	entry := catalog["aiapi_network"]
+	if entry.BaseURL != "https://api.aiapi.network" || len(entry.Models) == 0 {
+		t.Errorf("unexpected catalog entry: %+v", entry)
+	}
+}
+
 // TestResolveProviderEnv_OpenCodeProviders covers both OpenCode providers:
 // Zen is registered by Goose as "opencode_zen" (so Paca's "opencode" needs
 // an alias), while Go matches Goose's "opencode_go" id verbatim. Both read

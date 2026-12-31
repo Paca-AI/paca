@@ -1,4 +1,13 @@
 {
+  "aiapi_network": {
+    "models": [
+      "deepseek-v4.1-flash",
+      "glm-5.3-flash",
+      "glm-5.4",
+      "gpt-6.1-terra"
+    ],
+    "base_url": "https://api.aiapi.network"
+  },
   "aigrow": {
     "models": [
       "claude-haiku-5.5",
