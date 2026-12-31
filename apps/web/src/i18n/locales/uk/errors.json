@@ -1,0 +1,6 @@
+{
+	"pluginLoadFailedPrefix": "Плагін",
+	"pluginLoadFailedSuffix": "не вдалося завантажити",
+	"pluginNoPermissionTitle": "У вас немає дозволу на перегляд цієї сторінки",
+	"pluginNoPermissionDescription": "Попросіть власника або адміністратора проєкту надати вам доступ. Плагін: {{pluginName}}."
+}

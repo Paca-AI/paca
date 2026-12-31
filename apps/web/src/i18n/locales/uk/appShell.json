@@ -1,0 +1,146 @@
+{
+	"language": {
+		"label": "Мова",
+		"toggleTooltip": "Мова: {{language}} — натисніть, щоб змінити"
+	},
+	"brand": {
+		"logoAlt": "Логотип Paca"
+	},
+	"theme": {
+		"label": "Тема",
+		"light": "Світла",
+		"dark": "Темна",
+		"auto": "Авто",
+		"cycleTooltip": "Тема: {{mode}} — натисніть, щоб перемкнути",
+		"modeAutoTooltip": "Режим теми: авто (системний). Натисніть, щоб увімкнути світлу тему.",
+		"modeTooltip": "Режим теми: {{mode}}. Натисніть, щоб змінити режим."
+	},
+	"nav": {
+		"home": "Головна",
+		"myWork": "Моя робота",
+		"administration": "Адміністрування",
+		"globalRoles": "Глобальні ролі",
+		"users": "Користувачі",
+		"plugins": "Плагіни",
+		"allProjects": "Усі проєкти",
+		"project": "Проєкт",
+		"agents": "Агенти",
+		"environments": "Середовища",
+		"conversations": "Розмови",
+		"automation": "Автоматизація",
+		"team": "Команда",
+		"settings": "Налаштування",
+		"changelog": "Що нового",
+		"activity": "Активність",
+		"serviceAccounts": "Службові облікові записи",
+		"initiatives": "Ініціативи"
+	},
+	"projectSwitcher": {
+		"projects": "Проєкти",
+		"yourProjects": "Ваші проєкти",
+		"noProjectsYet": "Проєктів ще немає",
+		"newProject": "Новий проєкт",
+		"loadingMore": "Завантаження…",
+		"starred": "Із зірочкою",
+		"recent": "Нещодавні"
+	},
+	"interactions": {
+		"title": "Взаємодії",
+		"timeline": "Таймлайн",
+		"productBacklog": "Беклог продукту",
+		"plannedSprints": "Чернетки спринтів",
+		"completedSprints": "Завершені спринти",
+		"pinned": "Закріплені",
+		"pin": "Закріпити «{{name}}»",
+		"pinOptions": "Параметри: {{name}}",
+		"moveUp": "Перемістити вгору",
+		"moveDown": "Перемістити вниз",
+		"unpin": "Відкріпити"
+	},
+	"docs": {
+		"documentation": "Документація",
+		"noDocumentsYet": "Документів ще немає",
+		"emptyFolder": "Порожня папка",
+		"add": "Додати",
+		"newDocument": "Новий документ",
+		"newFolder": "Нова папка",
+		"newFolderDefaultName": "Нова папка",
+		"newSubfolder": "Нова вкладена папка",
+		"rename": "Перейменувати",
+		"delete": "Видалити",
+		"untitled": "Без назви",
+		"errors": {
+			"titleInvalid": "Недійсна назва.",
+			"folderNameInvalid": "Недійсна назва папки.",
+			"renameFailed": "Не вдалося перейменувати. Спробуйте ще раз.",
+			"moveIntoSelf": "Папку не можна перемістити в саму себе або в її вкладену папку.",
+			"moveFailed": "Не вдалося перемістити елемент. Спробуйте ще раз."
+		},
+		"moveToTop": "Перемістити на верхній рівень"
+	},
+	"notifications": {
+		"title": "Сповіщення",
+		"empty": "Сповіщень ще немає",
+		"loadingMore": "Завантаження…",
+		"markAllAsRead": "Позначити всі як прочитані",
+		"muteSound": "Вимкнути звук сповіщень",
+		"unmuteSound": "Увімкнути звук сповіщень",
+		"text": {
+			"assigned": "{{actor}}: вас призначено на завдання #{{taskNumber}} — {{taskTitle}}",
+			"mentioned": "{{actor}}: вас згадано в #{{taskNumber}} — {{taskTitle}}",
+			"question": "{{actor}}: запитання до вас у «{{title}}»",
+			"mentionedInDoc": "{{actor}}: вас згадано в документі «{{title}}»",
+			"automation": "Автоматизація: {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"accessRequested": "{{actor}} просить доступ до проєкту «{{project}}»",
+			"accessApproved": "{{actor}}: вам надано доступ до проєкту «{{project}}»",
+			"accessDeclined": "Ваш запит на доступ до проєкту відхилено"
+		},
+		"untitledConversation": "Розмова без назви",
+		"globalChat": "Глобальний чат",
+		"untitledDocument": "Документ без назви",
+		"markRead": "Позначити як прочитане",
+		"settings": "Налаштування сповіщень",
+		"caughtUp": "Ви все переглянули",
+		"loadError": "Не вдалося завантажити сповіщення.",
+		"retry": "Спробувати ще раз",
+		"dndOn": "Увімкнено режим «Не турбувати»",
+		"filter": {
+			"label": "Показати",
+			"all": "Усі",
+			"unread": "Непрочитані"
+		},
+		"group": {
+			"today": "Сьогодні",
+			"yesterday": "Учора",
+			"earlier": "Раніше"
+		},
+		"push": {
+			"prompt": "Отримуйте сповіщення, навіть коли Paca закрито.",
+			"enable": "Увімкнути",
+			"dismiss": "Не зараз"
+		}
+	},
+	"userMenu": {
+		"signIn": "Увійти",
+		"myProfile": "Обліковий запис",
+		"apiKeys": "Ключі API",
+		"logOut": "Вийти",
+		"loggingOut": "Вихід…",
+		"sendFeedback": "Надіслати відгук"
+	},
+	"search": {
+		"button": "Пошук",
+		"dialogTitle": "Пошук",
+		"dialogDescription": "Шукайте проєкти, завдання та людей, до яких у вас є доступ.",
+		"inputPlaceholder": "Пошук проєктів, завдань, людей…",
+		"hint": "Почніть вводити, щоб знайти проєкти, завдання та колег. Ключ завдання, наприклад ABC-12, веде одразу до завдання.",
+		"searching": "Пошук…",
+		"empty": "Нічого не знайдено за запитом «{{query}}»",
+		"error": "Не вдалося виконати пошук. Спробуйте ще раз.",
+		"groups": {
+			"projects": "Проєкти",
+			"tasks": "Завдання",
+			"people": "Люди"
+		}
+	}
+}

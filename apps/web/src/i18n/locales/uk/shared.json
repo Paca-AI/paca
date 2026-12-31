@@ -1,0 +1,292 @@
+{
+	"activityPane": {
+		"resize": "Змінити розмір панелі активності",
+		"title": "Активність",
+		"actions": "Дії із записом",
+		"empty": "Активності ще немає",
+		"emptyComments": "Коментарів поки немає",
+		"showAllActivity": "Показати всю активність",
+		"filter": {
+			"label": "Фільтр активності",
+			"comments": "Коментарі",
+			"all": "Уся активність"
+		},
+		"editingComment": "Редагування коментаря…",
+		"cancel": "Скасувати",
+		"sendHint": "⌘↵ — надіслати",
+		"systemActor": "Система",
+		"editing": "Редагування",
+		"edit": "Редагувати",
+		"delete": "Видалити",
+		"viewDiff": "Переглянути зміни",
+		"revert": "Відкотити",
+		"errors": {
+			"revertFailed": "Не вдалося відкотити. Спробуйте ще раз."
+		}
+	},
+	"contentDiff": {
+		"emptyLine": "(порожній рядок)",
+		"noDifferences": "Відмінностей у тексті немає",
+		"diffTooLarge": "Забагато змін для перегляду (рядків: {{lines}})",
+		"collapsedLines_one": "Приховано {{count}} незмінений рядок",
+		"collapsedLines_few": "Приховано {{count}} незмінені рядки",
+		"collapsedLines_many": "Приховано {{count}} незмінених рядків",
+		"collapsedLines_other": "Приховано {{count}} незміненого рядка",
+		"changeDiff": "Перегляд змін",
+		"removed": "Вилучено",
+		"added": "Додано"
+	},
+	"home": {
+		"updateBanner": {
+			"title": "Є оновлення",
+			"upstream": "Вийшла Paca {{version}}.",
+			"fork": "Доступна ваша версія {{version}}.",
+			"current": "Ваша поточна версія: {{version}}.",
+			"viewRelease": "Переглянути реліз",
+			"dismiss": "Закрити"
+		},
+		"greeting": {
+			"morning": "Доброго ранку",
+			"afternoon": "Добрий день",
+			"evening": "Добрий вечір",
+			"fallbackName": "колего"
+		},
+		"summary": {
+			"noneAssigned": "Вам нічого не призначено",
+			"assigned_one": "Вам призначено {{formatted}} завдання",
+			"assigned_few": "Вам призначено {{formatted}} завдання",
+			"assigned_many": "Вам призначено {{formatted}} завдань",
+			"assigned_other": "Вам призначено {{formatted}} завдання",
+			"overdue_one": "{{count}} прострочене",
+			"overdue_few": "{{count}} прострочені",
+			"overdue_many": "{{count}} прострочених",
+			"overdue_other": "{{count}} простроченого",
+			"dueThisWeek_one": "{{count}} з терміном цього тижня",
+			"dueThisWeek_few": "{{count}} з терміном цього тижня",
+			"dueThisWeek_many": "{{count}} з терміном цього тижня",
+			"dueThisWeek_other": "{{count}} з терміном цього тижня"
+		},
+		"hero": {
+			"subtitleEmpty": "Ваш робочий простір готовий. Створіть проєкт, запросіть команду й починайте випускати результат.",
+			"newProject": "Новий проєкт"
+		},
+		"stats": {
+			"projects": {
+				"label": "Проєкти",
+				"subEmpty": "Проєктів ще немає",
+				"subActive": "Активних: {{count}}"
+			},
+			"openTasks": {
+				"label": "Відкриті завдання",
+				"sub": "В усіх проєктах",
+				"subAssigned_one": "Призначено вам: {{formatted}}",
+				"subAssigned_few": "Призначено вам: {{formatted}}",
+				"subAssigned_many": "Призначено вам: {{formatted}}",
+				"subAssigned_other": "Призначено вам: {{formatted}}"
+			},
+			"teamMembers": {
+				"label": "Учасники",
+				"sub": "Разом із вами"
+			},
+			"aiAgents": {
+				"label": "ШІ-агенти",
+				"sub": "Ще не налаштовано",
+				"subActive": "Налаштовано: {{count}}",
+				"setUp": "Налаштувати"
+			},
+			"delta": "{{value}} за тиж.",
+			"noChange": "За тиждень без змін",
+			"trendLabel_one": "{{label}} за останній {{count}} день",
+			"trendLabel_few": "{{label}} за останні {{count}} дні",
+			"trendLabel_many": "{{label}} за останні {{count}} днів",
+			"trendLabel_other": "{{label}} за останні {{count}} дня"
+		},
+		"myWork": {
+			"title": "Моя робота",
+			"subtitle": "Усе, що вам призначено в усіх проєктах, за терміном виконання",
+			"groups": {
+				"overdue": "Прострочено",
+				"today": "Сьогодні",
+				"thisWeek": "Цього тижня",
+				"later": "Пізніше",
+				"noDate": "Без терміну"
+			},
+			"projectFilterLabel": "Фільтр за проєктом",
+			"allProjects": "Усі проєкти"
+		},
+		"myTasks": {
+			"title": "Мої завдання",
+			"subtitle": "Відкриті завдання, призначені вам, в усіх проєктах",
+			"emptyTitle": "Усе зроблено",
+			"emptyDescription": "Наразі вам не призначено відкритих завдань.",
+			"loadError": "Не вдалося завантажити ваші завдання. Спробуйте ще раз.",
+			"loadMore": "Показати більше",
+			"loading": "Завантаження…",
+			"filterLabel": "Фільтр за статусом",
+			"filterAll": "Усі"
+		},
+		"dueSoon": {
+			"title": "Скоро термін",
+			"subtitle_one": "Ваші завдання з терміном протягом {{count}} дня",
+			"subtitle_few": "Ваші завдання з терміном протягом {{count}} днів",
+			"subtitle_many": "Ваші завдання з терміном протягом {{count}} днів",
+			"subtitle_other": "Ваші завдання з терміном протягом {{count}} дня",
+			"empty": "У жодного вашого завдання термін не спливає найближчим часом.",
+			"overdue_one": "Прострочено на {{count}} день",
+			"overdue_few": "Прострочено на {{count}} дні",
+			"overdue_many": "Прострочено на {{count}} днів",
+			"overdue_other": "Прострочено на {{count}} дня",
+			"today": "Термін сьогодні",
+			"tomorrow": "Термін завтра",
+			"inDays_one": "Термін через {{count}} день",
+			"inDays_few": "Термін через {{count}} дні",
+			"inDays_many": "Термін через {{count}} днів",
+			"inDays_other": "Термін через {{count}} дня"
+		},
+		"waitingTasks": {
+			"title": "Завдання в очікуванні",
+			"description": "Відкриті завдання з усіх ваших проєктів, у яких найдовше не було активності",
+			"subtitle": "Відсортовано за останньою активністю",
+			"columns": "Стовпці",
+			"showCount": "Показувати: {{count}}",
+			"emptyTitle": "Ніщо не застрягло",
+			"emptyDescription": "Наразі жодне відкрите завдання ні на кого не чекає.",
+			"loadError": "Не вдалося завантажити завдання в очікуванні. Спробуйте ще раз.",
+			"moreHidden": "Показано не всі завдання в очікуванні"
+		},
+		"projectsSection": {
+			"title": "Проєкти",
+			"countInWorkspace_one": "{{count}} проєкт у вашому робочому просторі",
+			"countInWorkspace_few": "{{count}} проєкти у вашому робочому просторі",
+			"countInWorkspace_many": "{{count}} проєктів у вашому робочому просторі",
+			"countInWorkspace_other": "{{count}} проєкту у вашому робочому просторі",
+			"newShort": "Новий",
+			"newProjectCard": "Новий проєкт",
+			"loadMore": "Показати більше проєктів",
+			"loadingMore": "Завантаження…"
+		},
+		"projectCard": {
+			"noDescription": "Без опису"
+		},
+		"gettingStarted": {
+			"title": "Перші кроки",
+			"progress": "{{completed}} / {{total}}",
+			"subtitle": "Виконайте ці кроки, щоб розкрити всі можливості Paca.",
+			"steps": {
+				"createProject": {
+					"title": "Створіть перший проєкт",
+					"description": "Налаштуйте скрамбан-дошку, щоб керувати роботою команди."
+				},
+				"inviteTeam": {
+					"title": "Запросіть команду",
+					"description": "Додайте колег і призначте їм ролі."
+				},
+				"configureAgent": {
+					"title": "Налаштуйте ШІ-агента",
+					"description": "Підключіть ШІ, щоб він самостійно виконував завдання."
+				},
+				"runSprint": {
+					"title": "Проведіть перший спринт",
+					"description": "Проведіть завдання через цикл «Планування → Дія → Перевірка → Адаптація»."
+				}
+			}
+		},
+		"quickActions": {
+			"title": "Швидкі дії",
+			"newProject": {
+				"label": "Новий проєкт",
+				"description": "Створити скрамбан-дошку"
+			},
+			"inviteTeam": {
+				"label": "Запросити команду",
+				"description": "Додати учасників або агентів"
+			},
+			"addAiAgent": {
+				"label": "Додати ШІ-агента",
+				"description": "Налаштувати автоматизацію"
+			}
+		},
+		"about": {
+			"title": "Як працює Paca",
+			"descriptionLead": "Поєднуйте людську креативність зі швидкістю ШІ на спільній скрамбан-дошці. Завдання проходять цикл",
+			"workflow": "Планування → Дія → Перевірка → Адаптація",
+			"descriptionTrail": "— і завжди видно, хто що зробив: людина чи ШІ.",
+			"openSource": "Відкритий код · Apache-2.0"
+		},
+		"createDialog": {
+			"title": "Новий проєкт",
+			"description": "Створіть скрамбан-простір для своєї команди. Запросити учасників і змінити налаштування можна після створення.",
+			"nameLabel": "Назва проєкту *",
+			"namePlaceholder": "напр., Platform v3",
+			"prefixLabel": "Префікс ID завдань",
+			"prefixHint": "(напр., PACA)",
+			"prefixPlaceholder": "PROJ",
+			"prefixExampleLead": "Позначення завдань матимуть вигляд",
+			"descriptionLabel": "Опис",
+			"optionalHint": "(необов’язково)",
+			"descriptionPlaceholder": "Про що цей проєкт?",
+			"cancel": "Скасувати",
+			"submit": "Створити проєкт",
+			"errors": {
+				"nameRequired": "Введіть назву проєкту.",
+				"nameTaken": "Проєкт із такою назвою вже існує.",
+				"nameInvalid": "Назва проєкту порожня або недійсна.",
+				"prefixTaken": "Цей префікс уже використовує інший проєкт.",
+				"prefixInvalid": "Префікс має містити 1–10 великих літер або цифр (напр., PACA).",
+				"generic": "Щось пішло не так. Спробуйте ще раз.",
+				"groupNotFound": "Цієї групи більше не існує. Виберіть іншу."
+			},
+			"groupLabel": "Група проєктів",
+			"noGroup": "Без групи",
+			"chooseGroup": "Виберіть групу",
+			"groupRequired": "Ви можете створювати проєкти лише в групі.",
+			"groupAccess": "Учасники цієї групи отримають доступ до проєкту з тими ролями, які мають у групі."
+		},
+		"legacyPluginsBanner": {
+			"title_one": "Плагін потребує оновлення",
+			"title_few": "Плагіни потребують оновлення",
+			"title_many": "Плагіни потребують оновлення",
+			"title_other": "Плагіни потребують оновлення",
+			"description_one": "{{names}} досі використовує стару модель дозволів requirePermissions. Плагін і далі працює, але його не можна перевстановити чи оновити, доки автор не опублікує версію з requireActions.",
+			"description_few": "{{names}} досі використовують стару модель дозволів requirePermissions. Ці плагіни й далі працюють, але їх не можна перевстановити чи оновити, доки автори не опублікують версії з requireActions.",
+			"description_many": "{{names}} досі використовують стару модель дозволів requirePermissions. Ці плагіни й далі працюють, але їх не можна перевстановити чи оновити, доки автори не опублікують версії з requireActions.",
+			"description_other": "{{names}} досі використовують стару модель дозволів requirePermissions. Ці плагіни й далі працюють, але їх не можна перевстановити чи оновити, доки автори не опублікують версії з requireActions.",
+			"manage": "Керувати плагінами",
+			"dismiss": "Закрити"
+		}
+	},
+	"roleChange": {
+		"adding": "Буде додано",
+		"removing": "Буде вилучено",
+		"noChanges": "Змін поки немає. Позначте або зніміть ролі вище."
+	},
+	"roleBadge": {
+		"fullAccess": "Повний доступ",
+		"builtIn": "Вбудована",
+		"default": "Типова",
+		"current": "Поточна",
+		"noDescription": "Без опису",
+		"noRoles": "Без ролей",
+		"showMore": "Показати інші ролі (+{{count}})",
+		"allRoles": "Усі ролі ({{count}})"
+	},
+	"roleSelect": {
+		"searchLabel": "Пошук ролей",
+		"searchPlaceholder": "Пошук ролей…",
+		"clearSearch": "Очистити пошук",
+		"noMatch": "Немає ролей за запитом «{{query}}»",
+		"selectedCount": "Вибрано: {{count}}",
+		"minOne": "Потрібна щонайменше одна роль.",
+		"clear": "Очистити",
+		"placeholder": "Виберіть ролі"
+	},
+	"askQuestion": {
+		"otherPlaceholder": "Або введіть власну відповідь…",
+		"submit": "Надіслати відповідь",
+		"answered": "Ваша відповідь: {{answer}}"
+	},
+	"paneResize": {
+		"sidebar": "Змінити ширину бічної панелі",
+		"taskColumn": "Змінити ширину стовпця завдань"
+	}
+}

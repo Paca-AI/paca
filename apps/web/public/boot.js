@@ -43,6 +43,7 @@
 			"pt-BR",
 			"ka",
 			"hu",
+			"uk",
 		];
 		const stored = window.localStorage.getItem("locale");
 		let locale = supported.includes(stored) ? stored : null;
