@@ -1311,7 +1311,11 @@
 			},
 			"docsWrite": {
 				"label": "ドキュメントの編集",
-				"description": "ドキュメントとフォルダの作成・更新・削除を行います"
+				"description": "ドキュメントとフォルダの作成・更新・移動を行います"
+			},
+			"docsDelete": {
+				"label": "ドキュメントの削除",
+				"description": "ドキュメントとドキュメントフォルダを削除します"
 			},
 			"agentsRead": {
 				"label": "エージェントの閲覧",

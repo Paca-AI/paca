@@ -62,6 +62,10 @@ const (
 	ActionViewsWrite   Action = "views:write"
 	ActionDocsRead     Action = "docs:read"
 	ActionDocsWrite    Action = "docs:write"
+	// ActionDocsDelete gates deleting documents and documentation folders, for
+	// good or into the trash. Write does not include it, and of the built-in
+	// project roles only Admin has it.
+	ActionDocsDelete Action = "docs:delete"
 	// ActionDocsLock lets a caller unlock a locked managed copy, and edit one,
 	// whoever locked it. The account that locked it can do both without it.
 	ActionDocsLock Action = "docs:lock"
@@ -154,7 +158,7 @@ func BuiltinActions() []Action {
 		ActionProjectActivitiesRead, ActionProjectExport,
 		ActionTasksRead, ActionTasksWrite, ActionTasksDelete, ActionTasksComment,
 		ActionProjectSettingsTaskTypesWrite, ActionProjectSettingsTaskStatusesWrite, ActionProjectSettingsCustomFieldsWrite,
-		ActionSprintsRead, ActionSprintsWrite, ActionViewsRead, ActionViewsWrite, ActionDocsRead, ActionDocsWrite, ActionDocsLock, ActionFilesRead, ActionFilesWrite,
+		ActionSprintsRead, ActionSprintsWrite, ActionViewsRead, ActionViewsWrite, ActionDocsRead, ActionDocsWrite, ActionDocsDelete, ActionDocsLock, ActionFilesRead, ActionFilesWrite,
 		ActionAgentsRead, ActionAgentsWrite, ActionConversationsRead, ActionConversationsWrite,
 		ActionEnvironmentsRead, ActionEnvironmentsWrite, ActionEnvironmentsConnect,
 		ActionWorkflowsRead, ActionWorkflowsWrite,

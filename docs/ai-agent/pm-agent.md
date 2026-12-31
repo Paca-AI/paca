@@ -350,7 +350,8 @@ check result.
   accounts (`domain/account/entity.go`). Because updates check the old state
   too, this also stops those agents editing drafts, which is the intended
   trade-off.
-- **`docs:write` is unconditioned** — the analyst can edit any project doc.
+- **`docs:write` is unconditioned** — the analyst can edit any project doc, but
+  not delete one: that is `docs:delete`, which the role does not have.
 - **Push guarantee needs a clean environment** — it holds only while no other git
   credential (e.g. `gh auth login`) exists inside the agent's static
   environment.

@@ -1312,7 +1312,11 @@
 			},
 			"docsWrite": {
 				"label": "Dokumentumok szerkesztése",
-				"description": "Dokumentumok és mappák létrehozása, módosítása és törlése"
+				"description": "Dokumentumok és mappák létrehozása, módosítása és áthelyezése"
+			},
+			"docsDelete": {
+				"label": "Dokumentumok törlése",
+				"description": "Dokumentumok és dokumentációs mappák törlése"
 			},
 			"agentsRead": {
 				"label": "Agentek megtekintése",

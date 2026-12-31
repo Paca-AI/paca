@@ -44,8 +44,9 @@ type DocTreeLookup interface {
 // policy on documents cannot be sidestepped by acting on a folder above them.
 // The route's action gates only check the project.
 //
-//   - docs:write on every document in the node, and, for a folder, on each of
-//     its folders as a place documents are in (so a Deny covers an empty one);
+//   - docs:write, or docs:delete to trash or purge, on every document in the
+//     node, and, for a folder, on each of its folders as a place documents are
+//     in (so a Deny covers an empty one);
 //   - for a move, or a restore to the top because the parent is in the trash,
 //     the same again where the node ends up, as DocChange does for one document;
 //   - to trash or purge a locked managed copy, what unlocking it takes: being
@@ -96,7 +97,11 @@ func authorizeDocTree(r *http.Request, a *iam.Authorizer, lookup DocTreeLookup, 
 		return true, nil
 	}
 
-	queries := docTreeQueries(pid, tree, iam.ActionDocsWrite, tree.Above)
+	action := iam.ActionDocsWrite
+	if op == DocTreeTrash || op == DocTreePurge {
+		action = iam.ActionDocsDelete
+	}
+	queries := docTreeQueries(pid, tree, action, tree.Above)
 	switch {
 	case op == DocTreeMove || op == DocTreeFileMove:
 		var above []uuid.UUID

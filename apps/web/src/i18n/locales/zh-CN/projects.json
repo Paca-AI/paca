@@ -1311,7 +1311,11 @@
 			},
 			"docsWrite": {
 				"label": "编辑文档",
-				"description": "创建、更新和删除文档及文件夹"
+				"description": "创建、更新和移动文档及文件夹"
+			},
+			"docsDelete": {
+				"label": "删除文档",
+				"description": "删除文档和文档文件夹"
 			},
 			"agentsRead": {
 				"label": "查看智能体",

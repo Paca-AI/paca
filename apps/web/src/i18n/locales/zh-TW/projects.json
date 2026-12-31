@@ -1312,7 +1312,11 @@
 			},
 			"docsWrite": {
 				"label": "編輯文件",
-				"description": "建立、更新及刪除文件與資料夾"
+				"description": "建立、更新及移動文件與資料夾"
+			},
+			"docsDelete": {
+				"label": "刪除文件",
+				"description": "刪除文件與文件資料夾"
 			},
 			"agentsRead": {
 				"label": "檢視代理人",

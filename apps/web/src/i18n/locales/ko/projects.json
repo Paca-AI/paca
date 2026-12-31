@@ -1311,7 +1311,11 @@
 			},
 			"docsWrite": {
 				"label": "문서 수정",
-				"description": "문서 및 폴더 생성, 업데이트, 삭제"
+				"description": "문서 및 폴더 생성, 업데이트, 이동"
+			},
+			"docsDelete": {
+				"label": "문서 삭제",
+				"description": "문서 및 문서 폴더 삭제"
 			},
 			"agentsRead": {
 				"label": "에이전트 보기",

@@ -73,10 +73,18 @@ Feature: Documentation
 
     Scenario: Delete a document
       Given a document named "Temporary Doc" exists in the project
+      And the user is a project admin
       When the user opens the document options for "Temporary Doc"
       And the user selects "Delete"
       And the user confirms the deletion
       Then "Temporary Doc" should no longer appear in the document list
+
+    Scenario: An Editor may change a document but not delete it
+      Given a document and a documentation folder exist in the project
+      And the user is a member of the project with the built-in "Editor" role
+      When the user opens the options of either, in the sidebar or in Files
+      Then deleting should not be offered
+      And the server should refuse to delete the document
 
     Scenario: Member without write permission can view but not edit a document
       Given a document named "Read-Only Doc" exists in the project

@@ -421,6 +421,8 @@ function DocsDocRow({
 	canWrite: boolean;
 	depth: number;
 }) {
+	const canDelete =
+		useProjectPermissions(projectId).hasProjectPermission("docs:delete");
 	const { t } = useTranslation("appShell");
 	const { t: tProjects } = useTranslation("projects");
 	const managedCopyLabel = useManagedCopyLabel();
@@ -612,17 +614,21 @@ function DocsDocRow({
 									{t("docs.moveToTop")}
 								</DropdownMenuItem>
 							)}
-							<DropdownMenuSeparator />
-							<DropdownMenuItem
-								className="text-destructive focus:text-destructive"
-								onClick={(e) => {
-									e.stopPropagation();
-									deleteMutation.mutate();
-								}}
-							>
-								<Trash2 className="size-3.5 mr-2" />
-								{t("docs.delete")}
-							</DropdownMenuItem>
+							{canDelete && (
+								<>
+									<DropdownMenuSeparator />
+									<DropdownMenuItem
+										className="text-destructive focus:text-destructive"
+										onClick={(e) => {
+											e.stopPropagation();
+											deleteMutation.mutate();
+										}}
+									>
+										<Trash2 className="size-3.5 mr-2" />
+										{t("docs.delete")}
+									</DropdownMenuItem>
+								</>
+							)}
 						</DropdownMenuContent>
 					</DropdownMenu>
 				)}
@@ -675,6 +681,7 @@ function DocsFolderNode({
 	// files:read and adding needs files:read (link) or files:write (upload).
 	const { hasProjectPermission } = useProjectPermissions(projectId);
 	const canReadFiles = hasProjectPermission("files:read");
+	const canDelete = hasProjectPermission("docs:delete");
 	const folderFileCount = useDocFolderFilesQuery(projectId, folder.id, false)
 		.files.length;
 
@@ -877,17 +884,21 @@ function DocsFolderNode({
 										{t("docs.moveToTop")}
 									</DropdownMenuItem>
 								)}
-								<DropdownMenuSeparator />
-								<DropdownMenuItem
-									className="text-destructive focus:text-destructive"
-									onClick={(e) => {
-										e.stopPropagation();
-										deleteMutation.mutate();
-									}}
-								>
-									<Trash2 className="size-3.5 mr-2" />
-									{t("docs.delete")}
-								</DropdownMenuItem>
+								{canDelete && (
+									<>
+										<DropdownMenuSeparator />
+										<DropdownMenuItem
+											className="text-destructive focus:text-destructive"
+											onClick={(e) => {
+												e.stopPropagation();
+												deleteMutation.mutate();
+											}}
+										>
+											<Trash2 className="size-3.5 mr-2" />
+											{t("docs.delete")}
+										</DropdownMenuItem>
+									</>
+								)}
 							</DropdownMenuContent>
 						</DropdownMenu>
 					</div>

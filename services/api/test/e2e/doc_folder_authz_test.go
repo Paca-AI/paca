@@ -9,8 +9,8 @@ import (
 )
 
 // docTreeFx is a project with an owner (project admin) and a member whose role
-// may read and write the project's documents and files, except the documents
-// in or under the folders its Deny names.
+// may read and write the project's documents and files, plus the extra actions,
+// except the documents in or under the folders its Deny names.
 type docTreeFx struct {
 	docUser // the owner
 	member  docUser
@@ -18,19 +18,19 @@ type docTreeFx struct {
 	files   string
 }
 
-func newDocTreeFx(t *testing.T, name string, deniedFolders func(owner docUser) []string) *docTreeFx {
+func newDocTreeFx(t *testing.T, name string, deniedFolders func(owner docUser) []string, extra ...string) *docTreeFx {
 	t.Helper()
 	owner, projID := docFeedOwner(t, name+"-owner")
 	f := &docTreeFx{docUser: owner, projID: projID, files: fmt.Sprintf("%s/api/v1/projects/%s/files", owner.env.base, projID)}
 
 	policy := []any{map[string]any{
 		"effect":    "Allow",
-		"actions":   []string{"projects:read", "docs:read", "docs:write", "files:read", "files:write"},
+		"actions":   append([]string{"projects:read", "docs:read", "docs:write", "files:read", "files:write"}, extra...),
 		"resources": []string{"project/" + projID, "project/" + projID + "/*"},
 	}}
 	if denied := deniedFolders(owner); len(denied) > 0 {
 		policy = append(policy, map[string]any{
-			"effect": "Deny", "actions": []string{"docs:read", "docs:write"},
+			"effect": "Deny", "actions": []string{"docs:read", "docs:write", "docs:delete"},
 			"resources":  []string{"project/" + projID + "/doc/*"},
 			"conditions": map[string]any{"In": map[string]any{"doc.ancestor_folder_ids": denied}},
 		})
@@ -85,7 +85,7 @@ func TestDocFolderDeny_HoldsForFolderOperations(t *testing.T) {
 		owner.createDoc("Deeper", &sub, "d")
 		owner.createDoc("Readme", &open, "r")
 		return []string{secret}
-	})
+	}, "docs:delete")
 	empty = f.createFolder("Empty", &secret)
 	docs, m := f.docs+"/folders/", f.member
 
@@ -128,7 +128,7 @@ func TestDocFolderDeny_HoldsForFolderOperations(t *testing.T) {
 // Moving it stays allowed.
 func TestDocSourceLock_HoldsForTrashAndPurge(t *testing.T) {
 	t.Parallel()
-	f := newDocTreeFx(t, "lock-trash", func(docUser) []string { return nil })
+	f := newDocTreeFx(t, "lock-trash", func(docUser) []string { return nil }, "docs:delete")
 	push := pushBody("Managed/Copy", "b", "from the repository", map[string]any{"repository": "github.com/x/y", "path": "docs/copy.md"})
 	push["lock"] = true
 	created := f.must(http.StatusCreated, http.MethodPut, "/by-path", push)
@@ -148,4 +148,29 @@ func TestDocSourceLock_HoldsForTrashAndPurge(t *testing.T) {
 	other := f.createFolder("Other", nil)
 	f.as(m, "move its folder", http.MethodPatch, f.docs+"/folders/"+managed, moveDocFolder(&other), http.StatusOK)
 	f.as(f.docUser, "the locker trashes it", http.MethodDelete, f.docs+"/"+doc, nil, http.StatusNoContent)
+}
+
+// Changing documents does not include deleting them: without docs:delete a
+// member can edit, move and restore, but not trash or purge, from the docs API
+// or the file manager. Ordinary files in Documentation stay theirs to delete.
+func TestDocDelete_NeedsItsOwnAction(t *testing.T) {
+	t.Parallel()
+	f := newDocTreeFx(t, "doc-delete", func(docUser) []string { return nil })
+	folder := f.createFolder("Guides", nil)
+	inside := f.createDoc("Inside", &folder, "i")
+	doc := f.createDoc("Plan", nil, "p")
+	m := f.member
+
+	f.as(m, "edit", http.MethodPatch, f.docs+"/"+doc, map[string]any{"title": "Plan 2"}, http.StatusOK)
+	f.as(m, "move", http.MethodPatch, f.docs+"/"+doc, map[string]any{"folder_id": folder}, http.StatusOK)
+	f.as(m, "trash a document", http.MethodDelete, f.docs+"/"+doc, nil, http.StatusForbidden)
+	f.as(m, "trash a folder", http.MethodDelete, f.docs+"/folders/"+folder, nil, http.StatusForbidden)
+	f.as(m, "trash a document from Files", http.MethodDelete, f.files+"/nodes/"+inside, nil, http.StatusForbidden)
+	f.as(m, "trash a folder from Files", http.MethodDelete, f.files+"/nodes/"+folder, nil, http.StatusForbidden)
+
+	f.as(f.docUser, "the admin trashes it", http.MethodDelete, f.docs+"/"+doc, nil, http.StatusNoContent)
+	f.as(m, "purge", http.MethodDelete, f.files+"/nodes/"+doc+"/permanent", nil, http.StatusForbidden)
+	f.as(m, "restore", http.MethodPost, f.files+"/nodes/"+doc+"/restore", nil, http.StatusOK)
+	f.as(f.docUser, "the admin trashes it again", http.MethodDelete, f.docs+"/"+doc, nil, http.StatusNoContent)
+	f.as(f.docUser, "the admin purges it", http.MethodDelete, f.files+"/nodes/"+doc+"/permanent", nil, http.StatusNoContent)
 }

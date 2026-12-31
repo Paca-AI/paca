@@ -1311,7 +1311,11 @@
 			},
 			"docsWrite": {
 				"label": "Sửa tài liệu",
-				"description": "Tạo, cập nhật và xóa tài liệu và thư mục"
+				"description": "Tạo, cập nhật và di chuyển tài liệu và thư mục"
+			},
+			"docsDelete": {
+				"label": "Xóa tài liệu",
+				"description": "Xóa tài liệu và thư mục tài liệu"
 			},
 			"agentsRead": {
 				"label": "Xem agent",

@@ -267,7 +267,7 @@ Work on tasks, documents, agents and environments of a single project. The membe
 
 Attach it platform-wide or to the member in that project: both give the same result, because the resources name the project.
 
-The member can edit and discuss tasks but not delete them; add `tasks:delete` for that.
+The member can edit and discuss tasks but not delete them; add `tasks:delete` for that. The same goes for documents and `docs:delete`.
 
 ### Client who reports and discusses tasks
 

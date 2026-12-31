@@ -1313,7 +1313,11 @@
 			},
 			"docsWrite": {
 				"label": "Modifier les documents",
-				"description": "Créer, mettre à jour et supprimer des documents et dossiers"
+				"description": "Créer, mettre à jour et déplacer des documents et dossiers"
+			},
+			"docsDelete": {
+				"label": "Supprimer les documents",
+				"description": "Supprimer des documents et des dossiers de documentation"
 			},
 			"agentsRead": {
 				"label": "Voir les agents",

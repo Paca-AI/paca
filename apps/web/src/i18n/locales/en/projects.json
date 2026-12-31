@@ -1312,7 +1312,11 @@
 			},
 			"docsWrite": {
 				"label": "Edit Documents",
-				"description": "Create, update, and delete documents and folders"
+				"description": "Create, update, and move documents and folders"
+			},
+			"docsDelete": {
+				"label": "Delete Documents",
+				"description": "Delete documents and documentation folders"
 			},
 			"agentsRead": {
 				"label": "View Agents",

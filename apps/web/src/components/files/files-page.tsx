@@ -57,7 +57,7 @@ import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import {
-	useDocsWriteAccess,
+	useDocsAccess,
 	useFileWriteAccess,
 } from "@/hooks/use-file-write-access";
 import { useProjectRealtime } from "@/hooks/use-project-realtime";
@@ -246,7 +246,8 @@ export function FilesPage({
 			: t("roots.general");
 
 	const canWriteScope = useFileWriteAccess(sectionScopes);
-	const canWriteDocs = useDocsWriteAccess(sectionScopes);
+	const docsAccess = useDocsAccess(sectionScopes);
+	const canWriteDocs = (s: FileScope) => docsAccess(s, "docs:write");
 	// A node in Documentation needs docs:write as well as files:write.
 	// A document is changed through the docs API, which needs docs:write only.
 	const canWriteNode = (n: FileNode) =>
@@ -254,6 +255,13 @@ export function FilesPage({
 			? canWriteDocs(scopeOfNode(n))
 			: canWriteScope(scopeOfNode(n)) &&
 				(n.area !== "docs" || canWriteDocs(scopeOfNode(n)));
+	// Trashing or purging a document or a documentation folder needs docs:delete
+	// too; an ordinary file in Documentation does not.
+	const canDeleteNode = (n: FileNode) =>
+		canWriteNode(n) &&
+		(n.area !== "docs" ||
+			n.kind === "file" ||
+			docsAccess(scopeOfNode(n), "docs:delete"));
 
 	// ── Data ─────────────────────────────────────────────────────────────────
 	const [sort, setSort] = useState<{ key: FileSortKey; desc: boolean }>({
@@ -629,7 +637,7 @@ export function FilesPage({
 	 * selection bar and the menus submit the same set.
 	 */
 	const requestTrash = (items: FileNode[]) => {
-		const deletable = items.filter((n) => !n.system && canWriteNode(n));
+		const deletable = items.filter((n) => !n.system && canDeleteNode(n));
 		if (deletable.length === 0) return;
 		if (deletable.some(deletesForGood))
 			setDialog({ kind: "trash", nodes: deletable });
@@ -650,7 +658,11 @@ export function FilesPage({
 	};
 
 	const actionsFor = (n: FileNode) =>
-		buildFileActions(n, { t, inTrash, canWrite: canWriteNode(n) }, handlers);
+		buildFileActions(
+			n,
+			{ t, inTrash, canWrite: canWriteNode(n), canDelete: canDeleteNode(n) },
+			handlers,
+		);
 
 	// ── Upload (picker + drop) ───────────────────────────────────────────────
 	// Documentation takes new folders, files and documents (docs:write too), a
@@ -1018,15 +1030,17 @@ export function FilesPage({
 										>
 											{t("actions.restore")}
 										</Button>
-										<Button
-											size="sm"
-											variant="outline"
-											onClick={() =>
-												setDialog({ kind: "deleteForever", nodes: picked })
-											}
-										>
-											{t("actions.deleteForever")}
-										</Button>
+										{picked.every(canDeleteNode) && (
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() =>
+													setDialog({ kind: "deleteForever", nodes: picked })
+												}
+											>
+												{t("actions.deleteForever")}
+											</Button>
+										)}
 									</>
 								);
 							}
@@ -1041,7 +1055,7 @@ export function FilesPage({
 											{t("actions.move")}
 										</Button>
 									)}
-									{picked.every((n) => !n.system) && (
+									{picked.every((n) => !n.system && canDeleteNode(n)) && (
 										<Button
 											size="sm"
 											variant="outline"

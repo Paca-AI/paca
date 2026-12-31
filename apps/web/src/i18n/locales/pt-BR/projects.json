@@ -1313,7 +1313,11 @@
 			},
 			"docsWrite": {
 				"label": "Editar documentos",
-				"description": "Criar, atualizar e excluir documentos e pastas"
+				"description": "Criar, atualizar e mover documentos e pastas"
+			},
+			"docsDelete": {
+				"label": "Excluir documentos",
+				"description": "Excluir documentos e pastas de documentação"
 			},
 			"agentsRead": {
 				"label": "Ver agentes",
