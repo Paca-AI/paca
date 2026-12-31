@@ -317,3 +317,13 @@ func TestResolveCLIProviderEnv_UnmappedProvidersPassThroughUnchanged(t *testing.
 		}
 	}
 }
+
+// TestResolveProviderEnv_HopscotchRoutesThroughOpenAI confirms hopscotch is
+// served by Goose's own openai client (an OpenAI-compatible API reached via
+// OPENAI_HOST), so it resolves to the openai provider id and key env var.
+func TestResolveProviderEnv_HopscotchRoutesThroughOpenAI(t *testing.T) {
+	provider, envVar := resolveProviderEnv("hopscotch")
+	if provider != "openai" || envVar != "OPENAI_API_KEY" {
+		t.Errorf("got (%q, %q), want (openai, OPENAI_API_KEY)", provider, envVar)
+	}
+}
