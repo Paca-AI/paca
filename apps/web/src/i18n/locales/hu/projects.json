@@ -1180,6 +1180,19 @@
 				"title": "Valaki más módosította ezt a dokumentumot",
 				"description": "Az ő módosításait nem sikerült egyesíteni azzal, amit Ön beírt. A szövege megmaradt, de nincs mentve. Ha megtartja a saját verzióját, az felülírja az övét, amely a tevékenységelőzményekben megmarad.",
 				"keepMine": "Saját verzió megtartása"
+			},
+			"askToComplete": {
+				"title": "Csapattárs felkérése a befejezésre",
+				"description": "A csapattárs kap egy feladatot a dokumentum hivatkozásával és egy értesítést.",
+				"member": "Csapattag",
+				"memberPlaceholder": "Válasszon csapattagot",
+				"message": "Üzenet (nem kötelező)",
+				"messagePlaceholder": "Mi hiányzik, és mire térjen ki?",
+				"dueDate": "Határidő (nem kötelező)",
+				"taskTitle": "„{{title}}” befejezése",
+				"submit": "Feladat létrehozása",
+				"created": "Feladat létrehozva neki: {{name}}",
+				"openTask": "Feladat megnyitása"
 			}
 		},
 		"activity": {

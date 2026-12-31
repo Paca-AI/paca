@@ -464,6 +464,11 @@ export async function updateDocument(
 	return data.data;
 }
 
+/** The address of a document, to share. It opens for people with access. */
+export function docUrl(projectId: string, docId: string): string {
+	return `${window.location.origin}/projects/${projectId}/docs/${docId}`;
+}
+
 export async function deleteDocument(
 	projectId: string,
 	docId: string,

@@ -1181,6 +1181,19 @@
 				"title": "Quelqu'un d'autre a modifié ce document",
 				"description": "Ses modifications n'ont pas pu être fusionnées avec votre texte. Votre texte est toujours là mais n'est pas enregistré. Garder votre version remplace la sienne, qui reste dans l'historique d'activité.",
 				"keepMine": "Garder ma version"
+			},
+			"askToComplete": {
+				"title": "Demander à un collègue de compléter",
+				"description": "Cette personne reçoit une tâche avec un lien vers ce document, ainsi qu'une notification.",
+				"member": "Membre de l'équipe",
+				"memberPlaceholder": "Choisir un membre de l'équipe",
+				"message": "Message (facultatif)",
+				"messagePlaceholder": "Que manque-t-il et que faut-il couvrir ?",
+				"dueDate": "Date d'échéance (facultative)",
+				"taskTitle": "Compléter « {{title}} »",
+				"submit": "Créer la tâche",
+				"created": "Tâche créée pour {{name}}",
+				"openTask": "Ouvrir la tâche"
 			}
 		},
 		"activity": {

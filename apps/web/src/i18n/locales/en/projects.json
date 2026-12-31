@@ -1180,6 +1180,19 @@
 				"title": "Someone else changed this document",
 				"description": "Their changes could not be merged with what you typed. Your text is still here and is not saved. Keeping your version replaces theirs, which stays in the activity history.",
 				"keepMine": "Keep my version"
+			},
+			"askToComplete": {
+				"title": "Ask a teammate to complete",
+				"description": "They get a task with a link to this document, and a notification.",
+				"member": "Team member",
+				"memberPlaceholder": "Choose a team member",
+				"message": "Message (optional)",
+				"messagePlaceholder": "What is missing, and what should it cover?",
+				"dueDate": "Due date (optional)",
+				"taskTitle": "Complete “{{title}}”",
+				"submit": "Create task",
+				"created": "Task created for {{name}}",
+				"openTask": "Open task"
 			}
 		},
 		"activity": {

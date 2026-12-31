@@ -10,6 +10,7 @@ import {
 	Download,
 	Link2,
 	MessageSquare,
+	UserPlus,
 } from "lucide-react";
 import {
 	type RefObject,
@@ -48,6 +49,7 @@ import {
 	docFolderPathQueryOptions,
 	docQueryKeys,
 	docQueryOptions,
+	docUrl,
 	downloadDocMarkdown,
 	getDocument,
 	updateDocument,
@@ -57,6 +59,7 @@ import { notifyError } from "@/lib/notify";
 import { projectQueryOptions } from "@/lib/project-api";
 import { useCurrentContextStore } from "@/lib/shortcuts/current-context-store";
 import { cn } from "@/lib/utils";
+import { AskToCompleteDialog } from "./ask-to-complete-dialog";
 import { DocActivityPane } from "./doc-activity-pane";
 import { DocEditor, type DocEditorHandle } from "./doc-editor";
 import { isDocLockedError, markDocLocked } from "./doc-lock";
@@ -414,9 +417,7 @@ export function DocumentPane({
 	// is offered to ask for access instead.
 	const [linkCopied, setLinkCopied] = useState(false);
 	const copyLink = () => {
-		void copyToClipboard(
-			`${window.location.origin}/projects/${projectId}/docs/${docId}`,
-		).then((ok) => {
+		void copyToClipboard(docUrl(projectId, docId)).then((ok) => {
 			if (!ok) return;
 			setLinkCopied(true);
 			setTimeout(() => setLinkCopied(false), 2000);
@@ -425,6 +426,11 @@ export function DocumentPane({
 	const copyLinkLabel = linkCopied
 		? t("commentDetail.actions.linkCopied")
 		: t("commentDetail.actions.copyLink");
+
+	// A locked managed copy is completed in its repository, not here.
+	const canAsk = !!doc && !locked && hasProjectPermission("tasks:write");
+	const [asking, setAsking] = useState(false);
+	const askLabel = t("docs.editorPage.askToComplete.title");
 
 	const togglePanel = (panel: RightPanel) => {
 		setRightPanel((prev) => (prev === panel ? null : panel));
@@ -544,6 +550,18 @@ export function DocumentPane({
 				</Button>
 			)}
 
+			{canAsk && (
+				<Button
+					variant="ghost"
+					size="icon"
+					className="size-7 text-muted-foreground/90 hover:text-foreground hover:bg-muted/60 transition-all duration-150"
+					title={askLabel}
+					aria-label={askLabel}
+					onClick={() => setAsking(true)}
+				>
+					<UserPlus className="size-3.5" />
+				</Button>
+			)}
 			<Button
 				variant="ghost"
 				size="icon"
@@ -680,6 +698,14 @@ export function DocumentPane({
 					/>
 				)}
 			</div>
+
+			{asking && doc && (
+				<AskToCompleteDialog
+					projectId={projectId}
+					doc={doc}
+					onClose={() => setAsking(false)}
+				/>
+			)}
 
 			<AlertDialog
 				open={!!pendingLeave || blocker.status === "blocked"}
