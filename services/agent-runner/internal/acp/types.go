@@ -416,6 +416,8 @@ const (
 	UpdateAgentMessageChunk SessionUpdateKind = "agent_message_chunk"
 	// UpdateToolCall announces a new tool call the agent has started.
 	UpdateToolCall SessionUpdateKind = "tool_call"
+	// UpdateHookRun records an agent hook execution event.
+	UpdateHookRun SessionUpdateKind = "hook_run"
 	// UpdateToolCallUpdate reports a status change for an existing tool call.
 	UpdateToolCallUpdate SessionUpdateKind = "tool_call_update"
 	// UpdateUsage is a token/cost usage snapshot, sent once near the end of
