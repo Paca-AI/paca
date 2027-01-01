@@ -149,6 +149,14 @@ var providerAPIKeyEnvVar = map[string]string{
 	// then calls /v1/chat/completions, or /v1/responses for the GPT-6 models;
 	// quicksilverpro.io serves both.
 	"quicksilverpro": "OPENAI_API_KEY",
+	// "aiapi_network" (AI API, aiapi.network) is a hosted OpenAI-compatible
+	// API for models from several labs. Same route as "fluxionai" above:
+	// OPENAI_API_KEY here, the "openai" alias below (gooseProviderID), and a
+	// data/llm_models.json base_url without a path
+	// ("https://api.aiapi.network") for OPENAI_HOST. Goose's openai client
+	// then calls /v1/chat/completions, or /v1/responses for the GPT-6 models;
+	// api.aiapi.network serves both.
+	"aiapi_network": "OPENAI_API_KEY",
 	// "opencode" (OpenCode Zen) and "opencode_go" (OpenCode Go) are
 	// Goose-native declarative providers (definitions opencode_zen.json /
 	// opencode_go.json, both on Goose's openai engine) — both read the same
@@ -214,6 +222,8 @@ var providerAPIKeyEnvVar = map[string]string{
 //     client" case as "fluxionai" above.
 //   - "quicksilverpro" -> "openai": same "route through Goose's own openai
 //     client" case as "fluxionai" above.
+//   - "aiapi_network" -> "openai": same "route through Goose's own openai
+//     client" case as "fluxionai" above.
 //   - "opencode" -> "opencode_zen": Goose's bundled OpenCode Zen
 //     definition registers under "opencode_zen", not the catalog/provider
 //     name "opencode" users know. "opencode_go" already matches Goose's
@@ -237,6 +247,7 @@ var gooseProviderID = map[string]string{
 	"gmicloud":       "openai",
 	"voight":         "openai",
 	"quicksilverpro": "openai",
+	"aiapi_network":  "openai",
 	"opencode":       "opencode_zen",
 	"bedrock":        "aws_bedrock",
 }
