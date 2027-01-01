@@ -2440,15 +2440,13 @@ func (c *AutomationConsumer) applyCallAPI(ctx context.Context, cfg automationdom
 	// URL-escape substituted values (not the static template text around
 	// them) so an interpolated task title or sprint name containing '&',
 	// '#', spaces, etc. can't alter the URL's structure — e.g. add query
-	// parameters the template didn't intend. Body is left as plain Render:
-	// it's the request payload, not something that affects request
-	// routing/headers, so raw substitution there isn't a protocol-level risk.
+	// parameters the template didn't intend.
 	reqURL := vartemplate.RenderEscaped(cfg.URL, vars, url.QueryEscape)
 	storedBody, err := c.encryptor.Open(cfg.Body)
 	if err != nil {
 		return false, nil, fmt.Errorf("call_api: decrypt body: %w", err)
 	}
-	body := vartemplate.Render(storedBody, vars)
+	body := vartemplate.RenderBody(storedBody, vars)
 	var bodyReader io.Reader
 	if body != "" {
 		bodyReader = strings.NewReader(body)
