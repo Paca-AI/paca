@@ -835,7 +835,9 @@ test.describe("The secret values of an agent's MCP servers", () => {
 		await page.getByRole("button", { name: "Add server" }).click();
 
 		const addDialog = page.getByRole("dialog", { name: "Add MCP Server" });
-		await addDialog.getByPlaceholder("filesystem").fill("tracker");
+		await addDialog
+			.getByPlaceholder("filesystem", { exact: true })
+			.fill("tracker");
 		await addDialog.getByPlaceholder("npx").fill("npx");
 		await addDialog.getByRole("button", { name: "Add variable" }).click();
 		await addDialog.getByLabel("Name", { exact: true }).fill("E2E_TOKEN");
