@@ -648,7 +648,8 @@
 					"addHeader": "Fejléc hozzáadása",
 					"removeRow": "Sor eltávolítása",
 					"incomplete": "Minden új sorhoz név és érték szükséges.",
-					"duplicate": "A(z) {{name}} többször szerepel."
+					"duplicate": "A(z) {{name}} többször szerepel.",
+					"invalidName": "A változó neve csak betűkből, számjegyekből és aláhúzásjelekből állhat, és nem kezdődhet számjeggyel."
 				},
 				"system": {
 					"title": "Rendszerszintű MCP-szerverek",

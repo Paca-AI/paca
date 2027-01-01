@@ -649,7 +649,8 @@
 					"addHeader": "Adicionar cabeçalho",
 					"removeRow": "Remover esta linha",
 					"incomplete": "Cada nova linha precisa de um nome e um valor.",
-					"duplicate": "{{name}} aparece mais de uma vez."
+					"duplicate": "{{name}} aparece mais de uma vez.",
+					"invalidName": "O nome de uma variável tem apenas letras, dígitos e underscores, e não começa com um dígito."
 				},
 				"system": {
 					"title": "Servidores MCP do sistema",

@@ -649,7 +649,8 @@
 					"addHeader": "Ajouter un en-tête",
 					"removeRow": "Retirer cette ligne",
 					"incomplete": "Chaque nouvelle ligne doit avoir un nom et une valeur.",
-					"duplicate": "{{name}} apparaît plusieurs fois."
+					"duplicate": "{{name}} apparaît plusieurs fois.",
+					"invalidName": "Le nom d'une variable ne contient que des lettres, des chiffres et des underscores, et ne commence pas par un chiffre."
 				},
 				"system": {
 					"title": "Serveurs MCP système",

@@ -647,7 +647,8 @@
 					"addHeader": "添加请求头",
 					"removeRow": "移除此行",
 					"incomplete": "每个新行都需要名称和值。",
-					"duplicate": "{{name}} 重复出现。"
+					"duplicate": "{{name}} 重复出现。",
+					"invalidName": "变量名只能包含字母、数字和下划线，且不能以数字开头。"
 				},
 				"system": {
 					"title": "系统 MCP 服务器",

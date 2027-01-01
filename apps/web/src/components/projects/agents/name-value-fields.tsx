@@ -9,6 +9,10 @@ import { Input } from "@/components/ui/input";
 // agentdom.MaskedValue).
 const MASKED_VALUE = "***";
 
+/** What a shell takes as a variable name. The API checks it for the agent's own
+ *  variables only, so an MCP server may already have others. */
+export const ENV_VAR_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
 export type NameValueKind = "env" | "header";
 
 export interface NameValueRow {
@@ -36,49 +40,97 @@ export function savedRows(values: Record<string, string> = {}): NameValueRow[] {
 const isBlank = (row: NameValueRow) =>
 	!row.saved && !row.name.trim() && !row.value;
 
+// The API matches names exactly, so a saved one goes back untouched: under any
+// other name its "***" would be stored as the value.
+const sentName = (row: NameValueRow) =>
+	row.saved ? row.name : row.name.trim();
+
 /** The map to send. It replaces the stored one, so a missing name is removed. */
 export function rowsToValues(rows: NameValueRow[]): Record<string, string> {
 	return Object.fromEntries(
 		rows
 			.filter((row) => !isBlank(row))
 			.map((row) => [
-				row.name.trim(),
+				sentName(row),
 				row.saved && !row.value ? MASKED_VALUE : row.value,
 			]),
 	);
 }
 
+/**
+ * The map to send when the stored one may have changed since the rows were made
+ * from `opened`: what was added to `stored` since then stays, and a name that
+ * was removed from it does not come back with "***" as its value.
+ */
+export function mergeValues(
+	rows: NameValueRow[],
+	opened: Record<string, string> = {},
+	stored: Record<string, string> = {},
+): Record<string, string> {
+	const added = Object.keys(stored).filter(
+		(name) => !Object.hasOwn(opened, name),
+	);
+	return {
+		...Object.fromEntries(added.map((name) => [name, MASKED_VALUE])),
+		...rowsToValues(
+			rows.filter(
+				(row) => !row.saved || row.value || Object.hasOwn(stored, row.name),
+			),
+		),
+	};
+}
+
 /** What stops the rows from being sent, if anything. Blank rows are ignored. */
 export function rowsProblem(
 	rows: NameValueRow[],
-): { duplicate: string } | "incomplete" | null {
-	const names = rows.map((row) => row.name.trim()).filter(Boolean);
-	const duplicate = names.find((name, i) => names.indexOf(name) !== i);
-	if (duplicate) return { duplicate };
-	const incomplete = rows.some(
-		(row) =>
-			!row.saved && !isBlank(row) && (!row.name.trim() || row.value === ""),
-	);
-	return incomplete ? "incomplete" : null;
+	kind: NameValueKind,
+): {
+	reason: "duplicate" | "invalidName" | "incomplete";
+	name?: string;
+} | null {
+	const names = rows.filter((row) => !isBlank(row)).map(sentName);
+	const duplicate = names.find((name, i) => name && names.indexOf(name) !== i);
+	if (duplicate) return { reason: "duplicate", name: duplicate };
+	const typed = rows.filter((row) => !row.saved && !isBlank(row));
+	// A name is shown to everyone who can see the agent, so a secret pasted into
+	// the wrong field must not be saved as one.
+	const invalid =
+		kind === "env" &&
+		typed.some((row) => {
+			const name = sentName(row);
+			return name !== "" && !ENV_VAR_KEY_PATTERN.test(name);
+		});
+	if (invalid) return { reason: "invalidName" };
+	return typed.some((row) => !sentName(row) || !row.value)
+		? { reason: "incomplete" }
+		: null;
 }
 
 /**
  * Reads `NAME=value` (env) or `Name: value` (header) lines, the way a README
- * or a .env file lists them. Lines without a name or a separator are skipped.
+ * or a .env file lists them. Comments and lines that are no pair are skipped.
  */
 export function parseNameValueLines(
 	text: string,
 	kind: NameValueKind,
 ): [name: string, value: string][] {
-	return text.split(/\r?\n/).flatMap((line): [string, string][] => {
+	const lines = text
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter((line) => line && !line.startsWith("#"));
+	return lines.flatMap((line): [string, string][] => {
 		const separator = line.indexOf(kind === "env" ? "=" : ":");
 		const name = line.slice(0, Math.max(separator, 0)).trim();
 		const value = line.slice(separator + 1).trim();
 		if (!name) return [];
+		if (kind === "header")
+			return value || lines.length > 1 ? [[name, value]] : [];
+		// The "=" that ends a base64 token does not make the token a name.
+		if (/^=+$/.test(value) || (!value && lines.length === 1)) return [];
 		// The quotes of a .env file are not part of the value, and nobody would
 		// see that they were saved.
 		return [
-			[name, kind === "env" ? value.replace(/^(["'])(.*)\1$/, "$2") : value],
+			[name.replace(/^export\s+/, ""), value.replace(/^(["'])(.*)\1$/, "$2")],
 		];
 	});
 }
@@ -100,7 +152,7 @@ export function NameValueFields({
 	const hintId = useId();
 	const addButton = useRef<HTMLButtonElement>(null);
 	const focusRow = useRef<number | null>(null);
-	const problem = rowsProblem(rows);
+	const problem = rowsProblem(rows, kind);
 
 	const update = (id: number, change: Partial<NameValueRow>) =>
 		onChange(rows.map((row) => (row.id === id ? { ...row, ...change } : row)));
@@ -126,6 +178,8 @@ export function NameValueFields({
 		).map(([name, value]) => newRow(name, value));
 		if (pasted.length === 0) return;
 		event.preventDefault();
+		// The first pair takes over the row, which keeps its input and the focus.
+		pasted[0].id = target.id;
 		onChange(rows.flatMap((row) => (row === target ? pasted : [row])));
 	};
 
@@ -205,11 +259,9 @@ export function NameValueFields({
 			})}
 			{problem && (
 				<p role="status" className="text-xs text-muted-foreground">
-					{problem === "incomplete"
-						? t("agents.detail.mcp.values.incomplete")
-						: t("agents.detail.mcp.values.duplicate", {
-								name: problem.duplicate,
-							})}
+					{t(`agents.detail.mcp.values.${problem.reason}`, {
+						name: problem.name,
+					})}
 				</p>
 			)}
 			<Button

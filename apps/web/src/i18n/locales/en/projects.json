@@ -648,7 +648,8 @@
 					"addHeader": "Add header",
 					"removeRow": "Remove this row",
 					"incomplete": "Each new row needs a name and a value.",
-					"duplicate": "{{name}} is listed more than once."
+					"duplicate": "{{name}} is listed more than once.",
+					"invalidName": "A variable name has only letters, digits and underscores, and does not start with a digit."
 				},
 				"system": {
 					"title": "System MCP servers",

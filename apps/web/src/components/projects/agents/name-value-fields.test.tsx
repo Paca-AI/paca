@@ -7,7 +7,9 @@ import {
 	NameValueFields,
 	type NameValueRow,
 	parseNameValueLines,
+	rowsProblem,
 	rowsToValues,
+	savedRows,
 } from "./name-value-fields";
 
 describe("parseNameValueLines", () => {
@@ -39,6 +41,63 @@ describe("parseNameValueLines", () => {
 	});
 });
 
+describe("parseNameValueLines on lines that are not plain pairs", () => {
+	it("drops a leading export and skips comments", () => {
+		expect(
+			parseNameValueLines("# OLD=1\nexport TOKEN=abc\n  # note", "env"),
+		).toEqual([["TOKEN", "abc"]]);
+	});
+
+	it.each([
+		"c2VjcmV0",
+		"c2VjcmV0cw=",
+		"c2VjcmV0czE==",
+		"c2VjcmV0czE==\n",
+	])("does not take a pasted token for a name (%j)", (token) => {
+		expect(parseNameValueLines(token, "env")).toEqual([]);
+	});
+
+	it("keeps an empty value between other lines, but not the end of a key", () => {
+		expect(
+			parseNameValueLines("TOKEN=\nREGION=eu\nc2VjcmV0czE==", "env"),
+		).toEqual([
+			["TOKEN", ""],
+			["REGION", "eu"],
+		]);
+	});
+});
+
+describe("rowsProblem", () => {
+	const typed = (name: string): NameValueRow => ({
+		id: -1,
+		name,
+		value: "x",
+		saved: false,
+	});
+
+	it("refuses a new variable name the shell would not take", () => {
+		expect(rowsProblem([typed("c2VjcmV0czE==")], "env")?.reason).toBe(
+			"invalidName",
+		);
+		expect(rowsProblem([typed("TOKEN_2")], "env")).toBeNull();
+		expect(rowsProblem([typed("X-Api-Key")], "header")).toBeNull();
+	});
+
+	it("leaves a saved name alone, whatever it is", () => {
+		const rows = savedRows({ "my-var": "***" });
+		expect(rowsProblem(rows, "env")).toBeNull();
+		expect(rowsToValues(rows)).toEqual({ "my-var": "***" });
+	});
+
+	it("compares the names as they are sent", () => {
+		const rows = savedRows({ " TOKEN": "***" });
+		expect(rowsProblem([...rows, typed("TOKEN ")], "env")).toBeNull();
+		expect(
+			rowsProblem([...savedRows({ TOKEN: "***" }), typed("TOKEN ")], "env"),
+		).toEqual({ reason: "duplicate", name: "TOKEN" });
+	});
+});
+
 describe("NameValueFields", () => {
 	function Harness() {
 		const [rows, setRows] = useState<NameValueRow[]>([]);
@@ -59,6 +118,21 @@ describe("NameValueFields", () => {
 		await user.paste("TOKEN=abc\nREGION=eu");
 
 		expect(screen.getByText('{"TOKEN":"abc","REGION":"eu"}')).toBeVisible();
+		const [first] = screen.getAllByLabelText("Name");
+		expect(first).toHaveValue("TOKEN");
+		expect(first).toHaveFocus();
+	});
+
+	it("says why a pasted token is not a name", async () => {
+		const user = userEvent.setup();
+		renderWithQueries(<Harness />);
+
+		await user.click(screen.getByRole("button", { name: "Add variable" }));
+		await user.paste("c2VjcmV0czE==");
+
+		expect(
+			screen.getByText(/only letters, digits and underscores/),
+		).toBeInTheDocument();
 	});
 
 	it("pastes a plain name as it is", async () => {

@@ -647,7 +647,8 @@
 					"addHeader": "Thêm tiêu đề HTTP",
 					"removeRow": "Gỡ dòng này",
 					"incomplete": "Mỗi dòng mới cần có tên và giá trị.",
-					"duplicate": "{{name}} xuất hiện nhiều lần."
+					"duplicate": "{{name}} xuất hiện nhiều lần.",
+					"invalidName": "Tên biến chỉ gồm chữ cái, chữ số và dấu gạch dưới, và không bắt đầu bằng chữ số."
 				},
 				"system": {
 					"title": "Máy chủ MCP hệ thống",

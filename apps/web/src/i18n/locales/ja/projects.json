@@ -647,7 +647,8 @@
 					"addHeader": "ヘッダーを追加",
 					"removeRow": "この行を削除",
 					"incomplete": "新しい行にはそれぞれ名前と値が必要です。",
-					"duplicate": "{{name}}が複数回指定されています。"
+					"duplicate": "{{name}}が複数回指定されています。",
+					"invalidName": "変数名に使えるのは英字、数字、アンダースコアのみで、先頭に数字は使えません。"
 				},
 				"system": {
 					"title": "システム MCP サーバー",

@@ -649,7 +649,8 @@
 					"addHeader": "Añadir cabecera",
 					"removeRow": "Quitar esta fila",
 					"incomplete": "Cada fila nueva necesita un nombre y un valor.",
-					"duplicate": "{{name}} aparece más de una vez."
+					"duplicate": "{{name}} aparece más de una vez.",
+					"invalidName": "El nombre de una variable solo tiene letras, números y guiones bajos, y no empieza por un número."
 				},
 				"system": {
 					"title": "Servidores MCP del sistema",

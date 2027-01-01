@@ -648,7 +648,8 @@
 					"addHeader": "新增請求標頭",
 					"removeRow": "移除此列",
 					"incomplete": "每個新的列都需要名稱和值。",
-					"duplicate": "{{name}} 重複出現。"
+					"duplicate": "{{name}} 重複出現。",
+					"invalidName": "變數名稱只能包含字母、數字和底線，且不能以數字開頭。"
 				},
 				"system": {
 					"title": "系統 MCP 伺服器",

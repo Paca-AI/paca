@@ -112,6 +112,7 @@ import { AgentGlobalRoleTab } from "./agent-global-role-tab";
 import { EditEnvVarDialog } from "./edit-env-var-dialog";
 import { EditMCPServerDialog } from "./edit-mcp-server-dialog";
 import {
+	ENV_VAR_KEY_PATTERN,
 	NameValueFields,
 	type NameValueRow,
 	rowsProblem,
@@ -1247,15 +1248,14 @@ function skillDescription(content: string): string {
 
 // ── MCP Servers Tab ───────────────────────────────────────────────────────────
 
+// Mounted only while it is open, so that no typed secret outlives it.
 function AddMCPServerDialog({
 	projectId,
 	agentId,
-	open,
 	onOpenChange,
 }: {
 	projectId?: string;
 	agentId: string;
-	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }) {
 	const { t } = useTranslation("projects");
@@ -1297,17 +1297,11 @@ function AddMCPServerDialog({
 				).queryKey,
 			});
 			onOpenChange(false);
-			setServerName("");
-			setCommand("");
-			setArgs("");
-			setUrl("");
-			setEnv([]);
-			setHeaders([]);
 		},
 	});
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
+		<Dialog open onOpenChange={onOpenChange}>
 			<DialogContent className="flex max-h-[calc(100dvh_-_2rem)] flex-col overflow-hidden sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
@@ -1394,7 +1388,9 @@ function AddMCPServerDialog({
 						onClick={() => addMutation.mutate()}
 						disabled={
 							!serverName.trim() ||
-							rowsProblem(transport === "stdio" ? env : headers) !== null ||
+							(transport === "stdio"
+								? rowsProblem(env, "env")
+								: rowsProblem(headers, "header")) !== null ||
 							addMutation.isPending
 						}
 					>
@@ -1565,12 +1561,13 @@ function MCPServersTab({
 				/>
 			</div>
 
-			<AddMCPServerDialog
-				projectId={projectId}
-				agentId={agentId}
-				open={addOpen}
-				onOpenChange={setAddOpen}
-			/>
+			{addOpen && (
+				<AddMCPServerDialog
+					projectId={projectId}
+					agentId={agentId}
+					onOpenChange={setAddOpen}
+				/>
+			)}
 			{editing && (
 				<EditMCPServerDialog
 					projectId={projectId}
@@ -1906,17 +1903,14 @@ function SkillsTab({
 
 // ── Environment Variables Tab ────────────────────────────────────────────────
 
-const ENV_VAR_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
+// Mounted only while it is open, so that no typed secret outlives it.
 function AddEnvVarDialog({
 	projectId,
 	agentId,
-	open,
 	onOpenChange,
 }: {
 	projectId?: string;
 	agentId: string;
-	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }) {
 	const { t } = useTranslation("projects");
@@ -1942,8 +1936,6 @@ function AddEnvVarDialog({
 				).queryKey,
 			});
 			onOpenChange(false);
-			setKey("");
-			setValue("");
 		},
 	});
 
@@ -1968,7 +1960,7 @@ function AddEnvVarDialog({
 		: null;
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
+		<Dialog open onOpenChange={onOpenChange}>
 			<DialogContent className="max-w-md">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
@@ -2141,12 +2133,13 @@ function EnvVarsTab({
 				</div>
 			)}
 
-			<AddEnvVarDialog
-				projectId={projectId}
-				agentId={agentId}
-				open={addOpen}
-				onOpenChange={setAddOpen}
-			/>
+			{addOpen && (
+				<AddEnvVarDialog
+					projectId={projectId}
+					agentId={agentId}
+					onOpenChange={setAddOpen}
+				/>
+			)}
 			{editing && (
 				<EditEnvVarDialog
 					projectId={projectId}

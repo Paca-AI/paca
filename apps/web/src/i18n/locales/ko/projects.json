@@ -647,7 +647,8 @@
 					"addHeader": "헤더 추가",
 					"removeRow": "이 행 제거",
 					"incomplete": "새 행마다 이름과 값이 필요합니다.",
-					"duplicate": "{{name}}이(가) 두 번 이상 있습니다."
+					"duplicate": "{{name}}이(가) 두 번 이상 있습니다.",
+					"invalidName": "변수 이름에는 영문, 숫자, 밑줄만 사용할 수 있으며 숫자로 시작할 수 없습니다."
 				},
 				"system": {
 					"title": "시스템 MCP 서버",

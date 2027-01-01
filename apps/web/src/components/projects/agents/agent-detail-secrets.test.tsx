@@ -77,12 +77,17 @@ const HTTP = {
 
 const ENV_VAR = { id: "v1", agent_id: A, key: "GITHUB_TOKEN", value: "***" };
 
+/** The servers the API has now; a test changes them while a dialog is open. */
+let stored: AgentMCPServer[] = [];
+const serverList = () => ({ data: { data: { items: stored } } });
+
 function openTab(
 	tab: "mcp-servers" | "env-vars",
 	servers: AgentMCPServer[],
 	{ global = false }: { global?: boolean } = {},
 ) {
 	window.location.hash = tab;
+	stored = servers;
 	const { client, rerender } = renderWithQueries(<div />, {
 		permissions: global ? ["agents:read", "agents:write"] : [],
 	});
@@ -132,8 +137,12 @@ const serverUrl = (id: string) =>
 
 beforeEach(() => {
 	vi.resetAllMocks();
-	// Everything these tests read is seeded, so other requests stay pending.
-	http.get.mockReturnValue(new Promise(() => {}));
+	// Everything else these tests read is seeded, so other requests stay pending.
+	http.get.mockImplementation((url: string) =>
+		url.endsWith("/mcp-servers")
+			? Promise.resolve(serverList())
+			: new Promise(() => {}),
+	);
 	http.post.mockResolvedValue({ data: { data: {} } });
 	http.patch.mockResolvedValue({ data: { data: {} } });
 });
@@ -197,6 +206,100 @@ describe("Editing an MCP server", () => {
 				env: { API_TOKEN: "***", REGION: "***", WORKSPACE: "acme" },
 			}),
 		);
+	});
+
+	it("sends a saved name exactly as it is stored, spaces included", async () => {
+		const server = { ...STDIO, env: { " API_TOKEN": "***", REGION: "***" } };
+		const { user, dialog, save } = await openEditServer(server);
+
+		await user.type(dialog.getByLabelText("Value of REGION"), "eu");
+		await user.click(save);
+
+		await waitFor(() =>
+			expect(http.patch).toHaveBeenCalledWith(serverUrl("s1"), {
+				env: { " API_TOKEN": "***", REGION: "eu" },
+			}),
+		);
+	});
+
+	it("keeps a name that was added elsewhere while the dialog was open", async () => {
+		const { user, dialog, save } = await openEditServer(STDIO);
+		stored = [{ ...STDIO, env: { ...STDIO.env, ADDED_ELSEWHERE: "***" } }];
+
+		await user.click(dialog.getByRole("button", { name: "Remove API_TOKEN" }));
+		await user.type(dialog.getByLabelText("Value of REGION"), "eu");
+		await user.click(save);
+
+		await waitFor(() =>
+			expect(http.patch).toHaveBeenCalledWith(serverUrl("s1"), {
+				env: { REGION: "eu", ADDED_ELSEWHERE: "***" },
+			}),
+		);
+	});
+
+	it("leaves out an untouched name that was removed elsewhere", async () => {
+		const { user, dialog, save } = await openEditServer(STDIO);
+		stored = [{ ...STDIO, env: { REGION: "***" } }];
+
+		await user.type(dialog.getByLabelText("Value of REGION"), "eu");
+		await user.click(save);
+
+		await waitFor(() =>
+			expect(http.patch).toHaveBeenCalledWith(serverUrl("s1"), {
+				env: { REGION: "eu" },
+			}),
+		);
+	});
+
+	it("closes only once the list has the saved server", async () => {
+		const { user, dialog, save } = await openEditServer(STDIO);
+		await user.type(dialog.getByLabelText("Command"), "-next");
+		let listArrives = (_list: unknown) => {};
+		http.get.mockReturnValue(
+			new Promise((resolve) => {
+				listArrives = resolve;
+			}),
+		);
+		await user.click(save);
+
+		await waitFor(() => expect(http.patch).toHaveBeenCalled());
+		await waitFor(() => expect(http.get).toHaveBeenCalled());
+		expect(
+			screen.getByRole("dialog", { name: "Edit MCP Server" }),
+		).toBeInTheDocument();
+
+		stored = [{ ...STDIO, command: "npx-next" }];
+		listArrives(serverList());
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+		expect(screen.getByText(/npx-next/)).toBeInTheDocument();
+	});
+
+	it("lists the variables an HTTP server got from a bundle and sends only the map that was edited", async () => {
+		const server = { ...HTTP, env: { TENANT: "***" } };
+		const { user, dialog, save } = await openEditServer(server);
+		expect(dialog.getByLabelText("Value of Authorization")).toBeInTheDocument();
+
+		await user.type(dialog.getByLabelText("Value of TENANT"), "acme");
+		await user.click(save);
+
+		await waitFor(() =>
+			expect(http.patch).toHaveBeenCalledWith(serverUrl("s2"), {
+				env: { TENANT: "acme" },
+			}),
+		);
+	});
+
+	it("does not ask for an HTTP server's variables again when only the URL changes", async () => {
+		const server = { ...HTTP, headers: {}, env: { TENANT: "***" } };
+		const { user, dialog } = await openEditServer(server);
+
+		await user.type(dialog.getByLabelText("URL"), "/v2");
+
+		expect(
+			dialog.queryByText(/must be entered again or removed/),
+		).not.toBeInTheDocument();
 	});
 
 	it("does not save the same name twice", async () => {
@@ -288,6 +391,33 @@ describe("Editing an MCP server", () => {
 		);
 	});
 
+	it.each([
+		{
+			why: "permission is missing",
+			status: 403,
+			data: { error_code: "FORBIDDEN", error: "You need agents:write." },
+			message: "You need agents:write.",
+		},
+		{
+			why: "the server is gone",
+			status: 404,
+			data: { error_code: "AGENT_MCP_SERVER_NOT_FOUND", error: "not found" },
+			message: "Failed to update the MCP server. Please try again.",
+		},
+	])("says that saving failed when $why", async ({ status, data, message }) => {
+		http.patch.mockRejectedValue({
+			isAxiosError: true,
+			response: { status, data },
+		});
+		const { user, dialog, save } = await openEditServer(STDIO);
+		if (status === 404) stored = [];
+
+		await user.type(dialog.getByLabelText("Value of REGION"), "eu");
+		await user.click(save);
+
+		expect(await dialog.findByRole("alert")).toHaveTextContent(message);
+	});
+
 	it("saves a global agent's server through the global endpoint", async () => {
 		const { user, dialog, save } = await openEditServer(STDIO, {
 			global: true,
@@ -316,6 +446,22 @@ describe("Adding an MCP server", () => {
 		await user.type(dialog.getByPlaceholderText("filesystem"), "files");
 		return { user, dialog };
 	}
+
+	it("forgets what was typed when it is closed without saving", async () => {
+		const { user, dialog } = await openAddServer();
+		await user.click(dialog.getByRole("button", { name: "Add variable" }));
+		await user.type(dialog.getByLabelText("Name"), "TOKEN");
+		await user.type(dialog.getByLabelText("Value of TOKEN"), "secret");
+		await user.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+
+		await user.click(screen.getByRole("button", { name: "Add server" }));
+		const reopened = within(await screen.findByRole("dialog"));
+		expect(reopened.getByPlaceholderText("filesystem")).toHaveValue("");
+		expect(reopened.queryByLabelText("Value of TOKEN")).not.toBeInTheDocument();
+	});
 
 	it("sends the environment variables of a stdio server", async () => {
 		const { user, dialog } = await openAddServer();
@@ -355,6 +501,25 @@ describe("Adding an MCP server", () => {
 			env: {},
 			headers: { Authorization: "Bearer abc" },
 		});
+	});
+});
+
+describe("Adding an environment variable", () => {
+	it("forgets what was typed when it is closed without saving", async () => {
+		const user = userEvent.setup();
+		openTab("env-vars", []);
+		const open = async () => {
+			await user.click(screen.getByRole("button", { name: "Add variable" }));
+			return within(await screen.findByRole("dialog"));
+		};
+		const dialog = await open();
+		await user.type(dialog.getByPlaceholderText("GITHUB_TOKEN"), "API_KEY");
+		await user.click(dialog.getByRole("button", { name: "Cancel" }));
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+
+		expect((await open()).getByPlaceholderText("GITHUB_TOKEN")).toHaveValue("");
 	});
 });
 

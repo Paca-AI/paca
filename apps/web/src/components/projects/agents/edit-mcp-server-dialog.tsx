@@ -20,6 +20,8 @@ import {
 	type AgentMCPServer,
 	agentMCPServersQueryOptions,
 	globalAgentMCPServersQueryOptions,
+	listGlobalMCPServers,
+	listMCPServers,
 	type MCPServerUpdate,
 	updateGlobalMCPServer,
 	updateMCPServer,
@@ -30,11 +32,14 @@ import {
 	getApiErrorMessage,
 } from "@/lib/api-error";
 import {
+	mergeValues,
 	NameValueFields,
 	rowsProblem,
-	rowsToValues,
 	savedRows,
 } from "./name-value-fields";
+
+const splitArgs = (text: string) =>
+	text.split("\n").filter((line) => line.trim());
 
 /**
  * Edits one MCP server. Mount it when the dialog opens and unmount it when it
@@ -62,48 +67,71 @@ export function EditMCPServerDialog({
 	// One argument per line: joined with spaces, an argument that contains one
 	// could not be told apart from two.
 	const initialArgs = (server.args ?? []).join("\n");
-	const [initialRows] = useState(() =>
-		savedRows(isStdio ? server.env : server.headers),
-	);
+	const [initialEnv] = useState(() => savedRows(server.env));
+	const [initialHeaders] = useState(() => savedRows(server.headers));
 
 	const [target, setTarget] = useState(initialTarget);
 	const [args, setArgs] = useState(initialArgs);
-	const [rows, setRows] = useState(initialRows);
+	const [env, setEnv] = useState(initialEnv);
+	const [headers, setHeaders] = useState(initialHeaders);
 
-	const targetChanged = target !== initialTarget;
-	const argsChanged = args !== initialArgs;
-	const rowsChanged = rows !== initialRows;
+	const targetChanged = target.trim() !== initialTarget.trim();
+	const argsChanged =
+		splitArgs(args).join("\n") !== splitArgs(initialArgs).join("\n");
+	const envChanged = env !== initialEnv;
+	const headersChanged = headers !== initialHeaders;
 	// The API refuses to send a stored value somewhere new. It allows the empty
 	// values of an import, which look the same here, so this warns and lets the
 	// API decide.
 	const needsReentry =
 		(targetChanged || argsChanged) &&
-		rows.some((row) => row.saved && !row.value);
+		(isStdio ? env : headers).some((row) => row.saved && !row.value);
+
+	const refreshList = () =>
+		qc.invalidateQueries({
+			queryKey: (projectId
+				? agentMCPServersQueryOptions(projectId, agentId)
+				: globalAgentMCPServersQueryOptions(agentId)
+			).queryKey,
+		});
 
 	const updateMutation = useMutation({
 		meta: { success: "updated", subject: "mcpServer", silent: true },
-		mutationFn: () => {
+		mutationFn: async () => {
 			// Only what was edited: a map replaces the stored one.
 			const payload: MCPServerUpdate = {};
 			if (targetChanged) payload[isStdio ? "command" : "url"] = target.trim();
-			if (argsChanged) {
-				payload.args = args.split("\n").filter((line) => line.trim());
-			}
-			if (rowsChanged) {
-				payload[isStdio ? "env" : "headers"] = rowsToValues(rows);
+			if (argsChanged) payload.args = splitArgs(args);
+			if (envChanged || headersChanged) {
+				// Someone else may have added or removed names since the dialog opened.
+				const servers = await (projectId
+					? listMCPServers(projectId, agentId)
+					: listGlobalMCPServers(agentId));
+				// For a server that is gone, the update below fails and says so.
+				const stored = servers.find((s) => s.id === server.id) ?? server;
+				if (envChanged) {
+					payload.env = mergeValues(env, server.env, stored.env);
+				}
+				if (headersChanged) {
+					payload.headers = mergeValues(
+						headers,
+						server.headers,
+						stored.headers,
+					);
+				}
 			}
 			return projectId
 				? updateMCPServer(projectId, agentId, server.id, payload)
 				: updateGlobalMCPServer(agentId, server.id, payload);
 		},
-		onSuccess: () => {
-			qc.invalidateQueries({
-				queryKey: (projectId
-					? agentMCPServersQueryOptions(projectId, agentId)
-					: globalAgentMCPServersQueryOptions(agentId)
-				).queryKey,
-			});
+		onSuccess: async () => {
+			// Closes once the list is fresh, so that reopening shows what was saved.
+			await refreshList();
 			onClose();
+		},
+		// The refusal may be about a name that was added after the dialog opened.
+		onError: () => {
+			void refreshList();
 		},
 	});
 
@@ -181,11 +209,17 @@ export function EditMCPServerDialog({
 							/>
 						</div>
 					)}
-					<NameValueFields
-						kind={isStdio ? "env" : "header"}
-						rows={rows}
-						onChange={setRows}
-					/>
+					{/* A bundle or the API can store the other kind too. */}
+					{(isStdio || initialEnv.length > 0) && (
+						<NameValueFields kind="env" rows={env} onChange={setEnv} />
+					)}
+					{(!isStdio || initialHeaders.length > 0) && (
+						<NameValueFields
+							kind="header"
+							rows={headers}
+							onChange={setHeaders}
+						/>
+					)}
 					{needsReentry && !updateMutation.isError && (
 						<InlineNotice tone="warning">
 							{t("agents.detail.mcp.editDialog.reentryWarning")}
@@ -203,8 +237,9 @@ export function EditMCPServerDialog({
 						onClick={() => updateMutation.mutate()}
 						disabled={
 							!target.trim() ||
-							!(targetChanged || argsChanged || rowsChanged) ||
-							rowsProblem(rows) !== null ||
+							!(targetChanged || argsChanged || envChanged || headersChanged) ||
+							rowsProblem(env, "env") !== null ||
+							rowsProblem(headers, "header") !== null ||
 							updateMutation.isPending
 						}
 					>
