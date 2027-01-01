@@ -79,6 +79,29 @@ func TestValidatePortRange(t *testing.T) {
 	}
 }
 
+func TestAgentHooksEnabledDefaultsAndOverride(t *testing.T) {
+	for key := range map[string]string{
+		"DATABASE_URL": "", "VALKEY_URL": "", "ENCRYPTION_KEY": "", "AGENT_SERVER_IMAGE": "", "INTERNAL_API_KEY": "", "AGENT_RUNNER_ALLOWED_AGENT_IDS": "",
+	} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("DATABASE_URL", "postgres://db")
+	t.Setenv("VALKEY_URL", "redis://valkey")
+	t.Setenv("ENCRYPTION_KEY", strings.Repeat("a", 64))
+	t.Setenv("AGENT_SERVER_IMAGE", "goose:latest")
+	t.Setenv("INTERNAL_API_KEY", "secret")
+	t.Setenv("AGENT_RUNNER_ALLOWED_AGENT_IDS", "*")
+	t.Setenv("SANDBOX_BACKEND", "docker")
+	if got, err := Load(); err != nil || !got.AgentHooksEnabled {
+		t.Fatalf("default AgentHooksEnabled=%v err=%v", got.AgentHooksEnabled, err)
+	}
+	t.Setenv("AGENT_HOOKS_ENABLED", "false")
+	got, err := Load()
+	if err != nil || got.AgentHooksEnabled {
+		t.Fatalf("disabled AgentHooksEnabled=%v err=%v", got.AgentHooksEnabled, err)
+	}
+}
+
 func TestLoadEventStreamMaxLen(t *testing.T) {
 	for key, value := range map[string]string{
 		"DATABASE_URL": "postgres://test", "VALKEY_URL": "redis://test",
