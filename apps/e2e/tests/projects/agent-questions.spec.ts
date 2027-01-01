@@ -278,7 +278,9 @@ test.describe("Mentions written as plain text become mention badges", () => {
 		await postComment(request, task, [paragraph(text(`@admin${suffix}`))]);
 
 		const [comment] = await listComments(request, task);
-		expect(mentions(comment.content).map((m) => m.props.id)).toEqual([admin.id]);
+		expect(mentions(comment.content).map((m) => m.props.id)).toEqual([
+			admin.id,
+		]);
 		expect(plainText(comment.content)).toBe(suffix);
 	});
 
@@ -367,6 +369,84 @@ test.describe("A person mentioned in a document comment is notified", () => {
 			new RegExp(`/projects/${projectId}/docs/${doc.id}$`),
 		);
 	});
+});
+
+// ─── A person mentioned in a new task or document is notified ────────────────
+
+test.describe("A person mentioned in a new task or document is notified", () => {
+	for (const c of [
+		{
+			what: "task",
+			create: (projectId: string, title: string, blocks: Json[]) => ({
+				method: "POST",
+				url: `${API_URL}/projects/${projectId}/tasks`,
+				data: { title, description: blocks } as Json,
+			}),
+			says: (title: string) => `mentioned you in #1 — ${title}`,
+			opens: (id: string) => `/tasks/${id}$`,
+		},
+		{
+			what: "document",
+			create: (projectId: string, title: string, blocks: Json[]) => ({
+				method: "POST",
+				url: `${API_URL}/projects/${projectId}/docs`,
+				data: { title, content: blocks } as Json,
+			}),
+			says: (title: string) => `mentioned you in document ${title}`,
+			opens: (id: string) => `/docs/${id}$`,
+		},
+		{
+			what: "document written by path",
+			create: (projectId: string, title: string, blocks: Json[]) => ({
+				method: "PUT",
+				url: `${API_URL}/projects/${projectId}/docs/by-path`,
+				data: { path: `Notes/${title}`, content: blocks } as Json,
+			}),
+			says: (title: string) => `mentioned you in document ${title}`,
+			opens: (id: string) => `/docs/${id}$`,
+		},
+	]) {
+		test(`The mentioned member sees a notification that opens the new ${c.what}`, async ({
+			page,
+			request,
+			playwright,
+		}) => {
+			await authRequest(request);
+			await cleanup(request);
+			const projectId = await createProject(request, uniqueName("NEW"));
+			const username = `${MEMBER_PREFIX}${RUN_ID}_${++counter}`;
+			const { userId } = await createUserWithProjectPermissions(
+				request,
+				playwright,
+				{
+					projectId,
+					username,
+					roleName: `${username}_role`,
+					permissions: { "docs:read": true, "tasks:read": true },
+				},
+			);
+
+			const title = uniqueName("NEW_ITEM");
+			const { method, url, data } = c.create(projectId, title, [
+				paragraph(text("Please look, "), {
+					type: "teamMention",
+					props: { id: userId, name: username, avatar: "" },
+				}),
+			]);
+			const response = await request.fetch(url, { method, data });
+			expect(response.status()).toBe(201);
+			const id = (await response.json()).data.id as string;
+
+			await signIn(page, username, RESTRICTED_PASSWORD);
+			await page.getByRole("button", { name: "Notifications" }).click();
+			const item = page.getByText(c.says(title));
+			await expect(item).toBeVisible({ timeout: 15_000 });
+			await expect(item).toHaveCount(1);
+
+			await item.click();
+			await expect(page).toHaveURL(new RegExp(c.opens(id)));
+		});
+	}
 });
 
 // ─── A question in a comment is shown as a card ──────────────────────────────

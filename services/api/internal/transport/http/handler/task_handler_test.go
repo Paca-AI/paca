@@ -275,6 +275,7 @@ func (f *fakeTaskSvc) CreateTask(_ context.Context, in taskdom.CreateTaskInput) 
 		ProjectID:    in.ProjectID,
 		TaskNumber:   taskNum,
 		Title:        in.Title,
+		Description:  in.Description,
 		SprintID:     in.SprintID,
 		StatusID:     in.StatusID,
 		AssigneeIDs:  in.AssigneeIDs,

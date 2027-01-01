@@ -25,7 +25,13 @@ type mockNotificationSvc struct {
 	markAsRead        func(ctx context.Context, id, userID uuid.UUID) error
 	markAllAsRead     func(ctx context.Context, userID uuid.UUID) error
 	docMentions       int
+	// Who the mention notifications went to, and about what.
+	docMentionCalls, taskMentions []mentionCall
 }
+
+// mentionCall is the arguments of NotifyDocMentioned or
+// NotifyTaskDescriptionMentioned; item is the document or the task.
+type mentionCall struct{ mentioned, actor, project, item uuid.UUID }
 
 func (m *mockNotificationSvc) NotifyAssigned(_ context.Context, _ notificationdom.NotifyAssignedInput) error {
 	return nil
@@ -43,11 +49,13 @@ func (m *mockNotificationSvc) NotifyMentioned(_ context.Context, _ notificationd
 	return nil
 }
 
-func (m *mockNotificationSvc) NotifyDocMentioned(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) {
+func (m *mockNotificationSvc) NotifyDocMentioned(_ context.Context, mentioned, actor, project, doc uuid.UUID) {
 	m.docMentions++
+	m.docMentionCalls = append(m.docMentionCalls, mentionCall{mentioned, actor, project, doc})
 }
 
-func (m *mockNotificationSvc) NotifyTaskDescriptionMentioned(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) {
+func (m *mockNotificationSvc) NotifyTaskDescriptionMentioned(_ context.Context, mentioned, actor, project, task uuid.UUID) {
+	m.taskMentions = append(m.taskMentions, mentionCall{mentioned, actor, project, task})
 }
 
 func (m *mockNotificationSvc) ListNotifications(ctx context.Context, userID uuid.UUID, limit int, cursorAfter *string) ([]*notificationdom.Notification, bool, error) {

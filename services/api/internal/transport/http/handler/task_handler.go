@@ -84,7 +84,7 @@ func WithTaskAvatarService(svc attachmentdom.AvatarService) TaskHandlerOption {
 }
 
 // WithTaskNotificationService configures notifying a user (in-app and by
-// plugin event) when a task's description is updated to newly @mention them
+// plugin event) when a task's description newly @mentions them
 // (see notificationdom.Service.NotifyTaskDescriptionMentioned).
 func WithTaskNotificationService(svc notificationdom.Service) TaskHandlerOption {
 	return func(h *TaskHandler) {
@@ -1467,6 +1467,8 @@ func (h *TaskHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		for _, memberID := range req.AssigneeIDs {
 			_ = events.PublishAssignmentChanged(r.Context(), h.publisher, t.ID, projectID, memberID, nil, actorID, nil)
 		}
+
+		h.notifyDescriptionMentions(r.Context(), nil, t, actorID)
 	}
 
 	presenter.Created(w, r, dto.TaskFromEntity(t))
@@ -1679,14 +1681,21 @@ func (h *TaskHandler) publishTaskUpdate(ctx context.Context, projectID uuid.UUID
 			}
 		}
 
-		// Notify each user newly @mentioned in the description (in-app and
-		// plugin event — see
-		// notificationSvc.NotifyTaskDescriptionMentioned's doc comment).
-		if h.notificationSvc != nil && req.Description.Set && req.Description.Value != nil {
-			for _, mentionedID := range newlyMentionedUserIDs(oldTask.Description, req.Description.Value) {
-				h.notificationSvc.NotifyTaskDescriptionMentioned(ctx, mentionedID, actorID, projectID, taskID)
-			}
+		if req.Description.Set && req.Description.Value != nil {
+			h.notifyDescriptionMentions(ctx, oldTask.Description, t, actorID)
 		}
+	}
+}
+
+// notifyDescriptionMentions notifies each user @mentioned in t's description
+// who was not in oldDescription, which is nil for a new task (in-app and plugin
+// event — see notificationSvc.NotifyTaskDescriptionMentioned's doc comment).
+func (h *TaskHandler) notifyDescriptionMentions(ctx context.Context, oldDescription json.RawMessage, t *taskdom.Task, actorID uuid.UUID) {
+	if h.notificationSvc == nil {
+		return
+	}
+	for _, mentionedID := range newlyMentionedUserIDs(oldDescription, t.Description) {
+		h.notificationSvc.NotifyTaskDescriptionMentioned(ctx, mentionedID, actorID, t.ProjectID, t.ID)
 	}
 }
 
