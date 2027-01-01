@@ -79,6 +79,7 @@ type toolCallContent struct {
 	Content ContentBlock `json:"content"`
 }
 
+// Text joins the textual content blocks in the tool update.
 func (u ToolCallUpdate) Text() string {
 	var out strings.Builder
 	for _, c := range u.Content {
