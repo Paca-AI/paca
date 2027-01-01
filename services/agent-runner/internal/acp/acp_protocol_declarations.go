@@ -60,6 +60,7 @@ type initializeParams struct {
 	ClientCapabilities map[string]any `json:"clientCapabilities"`
 }
 
+// AuthMethod describes an authentication method supported by the ACP agent.
 type AuthMethod struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`

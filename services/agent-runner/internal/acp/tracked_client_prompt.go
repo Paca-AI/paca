@@ -9,6 +9,7 @@ import (
 	"time"
 )
 
+// Prompt sends a message to an ACP session and waits for its terminal result.
 func (c *Client) Prompt(
 	ctx context.Context,
 	sessionID string,

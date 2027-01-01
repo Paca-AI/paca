@@ -4,11 +4,12 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
+
 	"github.com/Paca-AI/agent-runner/internal/acp"
 	"github.com/Paca-AI/agent-runner/internal/agent"
 	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
 	"github.com/Paca-AI/agent-runner/internal/sandbox"
-	"github.com/google/uuid"
 )
 
 func (e *Executor) finishColdStartEnvironment(ctx context.Context, turnCtx context.Context, cfg agent.Config, trigger agent.Trigger, environmentID uuid.UUID, env *postgres.Environment, forwards []*postgres.PortForward, secretKey string, containerEnv map[string]string, mcpServers []acp.MCPServerConfig, image string, envNote string) (*acp.Client, string, string, string, bool, error) {
