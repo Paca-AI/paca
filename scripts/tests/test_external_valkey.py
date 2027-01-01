@@ -133,9 +133,8 @@ class ExternalValkeyTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout + result.stderr
 
-    def assert_config(self, url, external):
-        services = json.loads(self.config.read_text())["services"]
-        persisted = json.loads(
+    def persisted_services(self):
+        return json.loads(
             subprocess.run(
                 [
                     self.real_docker,
@@ -147,13 +146,37 @@ class ExternalValkeyTests(unittest.TestCase):
                     "json",
                 ],
                 cwd=self.install_dir,
-                env=self.env,
+                env={k: v for k, v in self.env.items() if k != "ADMIN_PASSWORD"},
                 check=True,
                 capture_output=True,
                 text=True,
                 timeout=30,
             ).stdout
         )["services"]
+
+    def test_admin_credentials_survive_a_restart(self):
+        for password in ("demo$VALUE", "demo #suffix", "demo's $VALUE"):
+            with self.subTest(password=password):
+                self.run_script("install.sh", ADMIN_PASSWORD=password)
+                api = self.persisted_services()["api"]["environment"]
+                self.assertEqual(api["ADMIN_PASSWORD"].replace("$$", "$"), password)
+                (self.install_dir / ".env").unlink()
+
+    def test_other_credentials_are_read_literally_from_dotenv(self):
+        values = {
+            "ADMIN_USERNAME": "demo$USER",
+            "DATABASE_URL": "postgres://demo:pa$WORD@db.example.test/paca",
+            "STORAGE_ACCESS_KEY_ID": "demo$ID",
+            "STORAGE_SECRET_ACCESS_KEY": "demo's $KEY",
+        }
+        self.run_script("install.sh", **values)
+        api = self.persisted_services()["api"]["environment"]
+        for name, value in values.items():
+            self.assertEqual(api[name].replace("$$", "$"), value, name)
+
+    def assert_config(self, url, external):
+        services = json.loads(self.config.read_text())["services"]
+        persisted = self.persisted_services()
         password = next(
             line.split("=", 1)[1]
             for line in (self.install_dir / ".env").read_text().splitlines()

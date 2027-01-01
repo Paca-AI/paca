@@ -94,6 +94,17 @@ get_env_var() {
     { grep "^${2}=" "$1" 2>/dev/null || true; } | head -1 | cut -d= -f2-
 }
 
+# Decode the single-quoted storage keys written by install.sh.
+get_storage_key() {
+    local value quote="'" escaped_quote="\\'"
+    value="$(get_env_var .env "$1")"
+    if [[ "$value" == \'*\' ]]; then
+        value="${value:1:${#value}-2}"
+        value="${value//"$escaped_quote"/"$quote"}"
+    fi
+    printf '%s' "$value"
+}
+
 # set_env_var FILE VAR VALUE — replace or append. Values are passed through
 # ENVIRON so backslashes / special characters in secrets survive awk.
 set_env_var() {
@@ -171,8 +182,8 @@ SRC_PROVIDER="$(get_env_var .env STORAGE_PROVIDER)"; SRC_PROVIDER="${SRC_PROVIDE
 SRC_ENDPOINT="$(get_env_var .env STORAGE_ENDPOINT)"
 SRC_BUCKET="$(get_env_var .env STORAGE_BUCKET)";     SRC_BUCKET="${SRC_BUCKET:-paca}"
 SRC_REGION="$(get_env_var .env STORAGE_REGION)";     SRC_REGION="${SRC_REGION:-us-east-1}"
-SRC_AK="$(get_env_var .env STORAGE_ACCESS_KEY_ID)"
-SRC_SK="$(get_env_var .env STORAGE_SECRET_ACCESS_KEY)"
+SRC_AK="$(get_storage_key STORAGE_ACCESS_KEY_ID)"
+SRC_SK="$(get_storage_key STORAGE_SECRET_ACCESS_KEY)"
 SRC_SSL="$(get_env_var .env STORAGE_USE_SSL)"
 
 if [[ "$SRC_PROVIDER" == "$TARGET" ]]; then

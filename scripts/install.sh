@@ -897,13 +897,16 @@ fi
 # one. An exported installer input must not override that file in Compose.
 unset REDIS_URL
 
-# Single-quoted dotenv values preserve literal '$' in credentials. Escape
-# embedded single quotes using Compose's dotenv syntax, without evaluating it.
-REDIS_URL_ENV=""
-if [[ -n "$REDIS_URL_OVERRIDE" ]]; then
-    REDIS_URL_ESCAPED_QUOTE="\\'"
-    REDIS_URL_ENV="'${REDIS_URL_OVERRIDE//\'/$REDIS_URL_ESCAPED_QUOTE}'"
-fi
+# Compose expands dollar signs and treats whitespace followed by # as a
+# comment. Keep simple values (including empty settings) readable by upgrade.sh.
+dotenv_literal() {
+    local value="$1" escaped_quote="\\'"
+    case "$value" in
+        *'$'*|*'#'*|*"'"*|*'"'*|[[:space:]]*|*[[:space:]])
+            printf "'%s'" "${value//\'/$escaped_quote}" ;;
+        *) printf '%s' "$value" ;;
+    esac
+}
 
 # ── Object storage ────────────────────────────────────────────────────────────
 
@@ -1204,8 +1207,8 @@ PUBLIC_URL=${PUBLIC_URL}
 GIT_WEBHOOK_PUBLIC_URL=${GIT_WEBHOOK_PUBLIC_URL:-}
 
 # ── Admin credentials ────────────────────────────────────────────────────────
-ADMIN_USERNAME=${ADMIN_USERNAME}
-ADMIN_PASSWORD=${ADMIN_PASSWORD}
+ADMIN_USERNAME=$(dotenv_literal "$ADMIN_USERNAME")
+ADMIN_PASSWORD=$(dotenv_literal "$ADMIN_PASSWORD")
 
 # ── JWT ───────────────────────────────────────────────────────────────────────
 JWT_SECRET=${JWT_SECRET}
@@ -1217,9 +1220,9 @@ COOKIE_SECURE=${COOKIE_SECURE}
 # ── Database ─────────────────────────────────────────────────────────────────
 POSTGRES_DB=paca
 POSTGRES_USER=paca
-POSTGRES_PASSWORD=${POSTGRES_PASSWORD_VALUE}
+POSTGRES_PASSWORD=$(dotenv_literal "$POSTGRES_PASSWORD_VALUE")
 # Override: leave blank to use the bundled postgres container above.
-DATABASE_URL=${DATABASE_URL_OVERRIDE}
+DATABASE_URL=$(dotenv_literal "$DATABASE_URL_OVERRIDE")
 
 # ── Database backups ─────────────────────────────────────────────────────────
 # BACKUP_ENABLED records your choice below so upgrade.sh can honor it later
@@ -1236,7 +1239,7 @@ BACKUP_RETENTION_DAYS=${BACKUP_RETENTION_DAYS}
 # Password for the bundled Valkey container (requirepass).
 VALKEY_PASSWORD=${VALKEY_PASSWORD}
 # Leave blank to use the bundled Valkey container.
-REDIS_URL=${REDIS_URL_ENV}
+REDIS_URL=$(dotenv_literal "$REDIS_URL_OVERRIDE")
 
 # ── Object storage ────────────────────────────────────────────────────────────
 STORAGE_PROVIDER=${STORAGE_PROVIDER}
@@ -1244,8 +1247,8 @@ STORAGE_ENDPOINT=${STORAGE_ENDPOINT}
 STORAGE_PUBLIC_URL=${STORAGE_PUBLIC_URL}
 STORAGE_REGION=${STORAGE_REGION}
 STORAGE_BUCKET=${STORAGE_BUCKET}
-STORAGE_ACCESS_KEY_ID=${STORAGE_ACCESS_KEY_ID}
-STORAGE_SECRET_ACCESS_KEY=${STORAGE_SECRET_ACCESS_KEY}
+STORAGE_ACCESS_KEY_ID=$(dotenv_literal "$STORAGE_ACCESS_KEY_ID")
+STORAGE_SECRET_ACCESS_KEY=$(dotenv_literal "$STORAGE_SECRET_ACCESS_KEY")
 STORAGE_USE_SSL=${STORAGE_USE_SSL}
 
 # ── Encryption ────────────────────────────────────────────────────────────────
