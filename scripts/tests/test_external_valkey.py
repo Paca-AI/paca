@@ -7,6 +7,7 @@ stubbed; config parsing uses the real Compose CLI and this checkout's assets.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -155,7 +156,14 @@ class ExternalValkeyTests(unittest.TestCase):
         )["services"]
 
     def test_admin_credentials_survive_a_restart(self):
-        for password in ("demo$VALUE", "demo #suffix", "demo's $VALUE"):
+        for password in (
+            "demo$VALUE",
+            "demo #suffix",
+            "demo's $VALUE",
+            'demo "quoted"',
+            "ends with $ and \\",
+            "demo$VALUE\\'x",
+        ):
             with self.subTest(password=password):
                 self.run_script("install.sh", ADMIN_PASSWORD=password)
                 api = self.persisted_services()["api"]["environment"]
@@ -168,11 +176,39 @@ class ExternalValkeyTests(unittest.TestCase):
             "DATABASE_URL": "postgres://demo:pa$WORD@db.example.test/paca",
             "STORAGE_ACCESS_KEY_ID": "demo$ID",
             "STORAGE_SECRET_ACCESS_KEY": "demo's $KEY",
+            "JWT_SECRET": "demo$JWT",
+            "INTERNAL_API_KEY": "demo #internal",
         }
         self.run_script("install.sh", **values)
         api = self.persisted_services()["api"]["environment"]
+        api["INTERNAL_API_KEY"] = api["AI_AGENT_INTERNAL_KEY"]
         for name, value in values.items():
             self.assertEqual(api[name].replace("$$", "$"), value, name)
+
+    def test_storage_migration_reads_and_writes_keys_like_the_installer(self):
+        def functions(script, *names):
+            text = (ROOT / "scripts" / script).read_text()
+            return "\n".join(
+                re.search(rf"^{name}\(\) \{{\n.*?^\}}$", text, re.M | re.S).group()
+                for name in names
+            )
+
+        writer = functions("migrate-storage.sh", "dotenv_literal")
+        self.assertEqual(writer, functions("install.sh", "dotenv_literal"))
+        reader = functions("migrate-storage.sh", "get_env_var", "get_storage_key")
+        for key in ("plain", "demo$KEY", "it's", 'a "b"', "ends with \\", "a\\$b\\\\", " x "):
+            with self.subTest(key=key):
+                result = subprocess.run(
+                    ["bash", "-euc", f"""{writer}
+{reader}
+printf 'KEY=%s\\n' "$(dotenv_literal "$1")" > .env
+get_storage_key KEY""", "bash", key],
+                    cwd=self.install_dir,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.stdout, key)
 
     def assert_config(self, url, external):
         services = json.loads(self.config.read_text())["services"]

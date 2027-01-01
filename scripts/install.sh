@@ -898,13 +898,14 @@ fi
 unset REDIS_URL
 
 # Compose expands dollar signs and treats whitespace followed by # as a
-# comment. Keep simple values (including empty settings) readable by upgrade.sh.
+# comment. Inside double quotes a backslash escapes ", $ and itself; single
+# quotes can't hold a value that ends in a backslash. Keep simple values
+# (including empty settings) readable by upgrade.sh.
 dotenv_literal() {
-    local value="$1" escaped_quote="\\'"
-    case "$value" in
-        *'$'*|*'#'*|*"'"*|*'"'*|[[:space:]]*|*[[:space:]])
-            printf "'%s'" "${value//\'/$escaped_quote}" ;;
-        *) printf '%s' "$value" ;;
+    case "$1" in
+        *'$'*|*'#'*|*"'"*|*'"'*|*\\*|[[:space:]]*|*[[:space:]])
+            printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"$]/\\&/g')" ;;
+        *) printf '%s' "$1" ;;
     esac
 }
 
@@ -1211,7 +1212,7 @@ ADMIN_USERNAME=$(dotenv_literal "$ADMIN_USERNAME")
 ADMIN_PASSWORD=$(dotenv_literal "$ADMIN_PASSWORD")
 
 # ── JWT ───────────────────────────────────────────────────────────────────────
-JWT_SECRET=${JWT_SECRET}
+JWT_SECRET=$(dotenv_literal "$JWT_SECRET")
 JWT_ACCESS_TTL=15m
 JWT_REFRESH_TTL=168h
 JWT_REFRESH_SESSION_TTL=24h
@@ -1257,7 +1258,7 @@ ENCRYPTION_KEY=${ENCRYPTION_KEY}
 
 # ── Agent Runner ─────────────────────────────────────────────────────────────
 # Must match across api and agent-runner services.
-INTERNAL_API_KEY=${INTERNAL_API_KEY}
+INTERNAL_API_KEY=$(dotenv_literal "$INTERNAL_API_KEY")
 AGENT_SERVER_IMAGE=ghcr.io/paca-ai/paca-agent-server-goose:${IMAGE_TAG}
 PORT_POOL_START=10000
 PORT_POOL_SIZE=100
