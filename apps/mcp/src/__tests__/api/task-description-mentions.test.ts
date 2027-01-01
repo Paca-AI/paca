@@ -78,6 +78,20 @@ describe("mentions in a task description", () => {
 			]);
 		});
 
+		it(`${name} finds mentions in table cells`, async () => {
+			const { writes } = stubAPI(() => ok({ items: [ALICE] }));
+			await send(
+				`| Who | What |\n| --- | --- |\n| @Alice Doe (id: ${ALICE.user_id}) | review |`,
+			);
+			const [table] = writes[0].description as any[];
+			expect(table.type).toBe("table");
+			const cells = table.content.rows[1].cells.map(
+				(cell: any) => cell.content ?? cell,
+			);
+			expect(cells[0]).toMatchObject([chip]);
+			expect(cells[1]).toMatchObject([{ type: "text", text: "review" }]);
+		});
+
 		it(`${name} saves the text as written when the members can't be read`, async () => {
 			const { writes } = stubAPI(() => ({
 				ok: false,

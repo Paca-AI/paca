@@ -496,6 +496,14 @@ function linkInlineContent(
 	return out;
 }
 
+/** A table cell is its inline content, or an object that holds it. */
+function linkTableCell(cell: any, members: MentionableMember[]): any {
+	if (Array.isArray(cell)) return linkInlineContent(cell, members);
+	return Array.isArray(cell?.content)
+		? { ...cell, content: linkInlineContent(cell.content, members) }
+		: cell;
+}
+
 /**
  * Replaces `@username` / `@Name (id: <uuid>)` text in BlockNote blocks with
  * structured teamMention chips for known project members, so the API
@@ -510,6 +518,14 @@ export function linkTeamMentions(
 		const next = { ...block };
 		if (Array.isArray(block.content)) {
 			next.content = linkInlineContent(block.content, members);
+		} else if (Array.isArray(block.content?.rows)) {
+			next.content = {
+				...block.content,
+				rows: block.content.rows.map((row: any) => ({
+					...row,
+					cells: row.cells.map((cell: any) => linkTableCell(cell, members)),
+				})),
+			};
 		}
 		if (Array.isArray(block.children)) {
 			next.children = linkTeamMentions(block.children, members);
