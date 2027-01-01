@@ -223,6 +223,33 @@ test.describe('Entering an interaction opens its default view', () => {
     await expect(page.locator('[class*="overflow-auto"]').last()).toBeVisible();
   });
 
+  test('Dropping onto an unassigned Gantt row clears the number field', async ({ page, request }) => {
+    const base = `${BASE_URL}/api/v1/projects/${projectId}`;
+    const field = await request.post(`${base}/custom-fields`, {
+      data: { display_name: 'Budget', field_key: 'budget', field_type: 'number' },
+    });
+    expect(field.ok()).toBeTruthy();
+    const view = await request.post(`${base}/views?context=backlog`, {
+      data: { name: 'By budget', view_type: 'gantt', config: { column_by: 'budget', filters: {} } },
+    });
+    expect(view.ok()).toBeTruthy();
+    const created = await request.post(`${base}/tasks`, {
+      data: { title: 'Budgeted', custom_fields: { budget: 3 } },
+    });
+    expect(created.ok()).toBeTruthy();
+    const id = (await created.json()).data.id;
+    await createTask(request, projectId, { title: 'Unassigned budget' });
+    await signIn(page);
+    await navigateToBacklog(page, projectId);
+    await page.getByRole('button', { name: 'By budget' }).click();
+    const rows = page.locator('[draggable="true"]');
+    await rows.filter({ hasText: 'Budgeted' }).dragTo(rows.filter({ hasText: 'Unassigned budget' }));
+    await expect.poll(async () => {
+      const task = await request.get(`${base}/tasks/${id}`);
+      return (await task.json()).data.custom_fields?.budget ?? null;
+    }).toBeNull();
+  });
+
   test('Gantt view tab shows the Gantt timeline layout', async ({ page, request }) => {
     // Create a Gantt view
     await createBacklogView(request, projectId, 'Gantt', 'gantt');

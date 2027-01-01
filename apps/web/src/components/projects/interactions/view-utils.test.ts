@@ -237,6 +237,29 @@ describe("grouping by tags", () => {
 	});
 });
 
+describe("dropping into dynamic number groups", () => {
+	const customFields = [{ field_key: "budget", field_type: "number" } as never];
+	const ctx = { statuses: [], taskTypes: [], members: [], customFields };
+	const t = ((k: string) => k) as never;
+
+	it("clears the value when the None group already contains a task", () => {
+		const groups = buildDynamicGroupDefs([makeTask()], "budget", ctx, t);
+		expect(
+			buildColumnDropUpdate("budget", groups[0].fieldValue, customFields),
+		).toEqual({ custom_fields: { budget: null } });
+	});
+
+	it("ignores invalid numeric column keys", () => {
+		expect(buildColumnDropUpdate("budget", "abc", customFields)).toEqual({});
+	});
+
+	it("stores a number when the column key is text", () => {
+		expect(buildColumnDropUpdate("budget", "3", customFields)).toEqual({
+			custom_fields: { budget: 3 },
+		});
+	});
+});
+
 describe("grouping by project", () => {
 	const ctx = (projects?: { id: string; name: string }[]) => ({
 		statuses: [],

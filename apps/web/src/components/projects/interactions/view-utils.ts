@@ -287,7 +287,7 @@ export function buildDynamicGroupDefs(
 			defs.push({
 				key: k,
 				label: k === "__none" ? t("board.common.none") : k,
-				fieldValue: k,
+				fieldValue: k === "__none" ? null : k,
 			});
 		}
 	}
@@ -747,6 +747,11 @@ export function buildColumnDropUpdate(
 		if (cf.field_type === "multi_select") {
 			const options = columnFieldValue ? [columnFieldValue] : [];
 			return { custom_fields: { [cf.field_key]: options } };
+		}
+		if (cf.field_type === "number" && typeof columnFieldValue === "string") {
+			const value = Number(columnFieldValue);
+			if (!columnFieldValue.trim() || !Number.isFinite(value)) return {};
+			return { custom_fields: { [cf.field_key]: value } };
 		}
 		return { custom_fields: { [cf.field_key]: columnFieldValue } };
 	}
