@@ -8,6 +8,7 @@ import {
 	ExternalLink,
 	GitBranch,
 	KeyRound,
+	Pencil,
 	Plus,
 	Save,
 	Server,
@@ -53,6 +54,7 @@ import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
 	type ACPProvider,
 	type Agent,
+	type AgentEnvVar,
 	type AgentMCPServer,
 	type AgentSkill,
 	type AgentType,
@@ -107,6 +109,14 @@ import { AcpModelEffortFields } from "./acp-model-effort-fields";
 import { AgentActivityTab } from "./agent-activity-tab";
 import { AgentDetailHeader } from "./agent-detail-header";
 import { AgentGlobalRoleTab } from "./agent-global-role-tab";
+import { EditEnvVarDialog } from "./edit-env-var-dialog";
+import { EditMCPServerDialog } from "./edit-mcp-server-dialog";
+import {
+	NameValueFields,
+	type NameValueRow,
+	rowsProblem,
+	rowsToValues,
+} from "./name-value-fields";
 
 // Shared between the project agent detail page
 // (routes/.../projects/$projectId/agents/$agentId/index.tsx) and the global
@@ -1237,25 +1247,6 @@ function skillDescription(content: string): string {
 
 // ── MCP Servers Tab ───────────────────────────────────────────────────────────
 
-/**
- * Parses the headers textarea of the MCP server dialog: one `Name: value`
- * pair per line. Blank lines and lines without a colon are skipped, so a
- * half-typed line never produces a header with an empty name.
- */
-export function parseHeaderLines(text: string): Record<string, string> {
-	const out: Record<string, string> = {};
-	for (const raw of text.split(/\r?\n/)) {
-		const line = raw.trim();
-		const sep = line.indexOf(":");
-		if (sep <= 0) continue;
-		const name = line.slice(0, sep).trim();
-		const value = line.slice(sep + 1).trim();
-		if (!name) continue;
-		out[name] = value;
-	}
-	return out;
-}
-
 function AddMCPServerDialog({
 	projectId,
 	agentId,
@@ -1274,7 +1265,8 @@ function AddMCPServerDialog({
 	const [command, setCommand] = useState("");
 	const [args, setArgs] = useState("");
 	const [url, setUrl] = useState("");
-	const [headers, setHeaders] = useState("");
+	const [env, setEnv] = useState<NameValueRow[]>([]);
+	const [headers, setHeaders] = useState<NameValueRow[]>([]);
 
 	const addMutation = useMutation({
 		mutationFn: () => {
@@ -1290,7 +1282,8 @@ function AddMCPServerDialog({
 								.filter(Boolean)
 						: [],
 				url: transport !== "stdio" ? url.trim() || null : null,
-				headers: transport !== "stdio" ? parseHeaderLines(headers) : {},
+				env: transport === "stdio" ? rowsToValues(env) : {},
+				headers: transport !== "stdio" ? rowsToValues(headers) : {},
 			};
 			return projectId
 				? addMCPServer(projectId, agentId, payload)
@@ -1308,13 +1301,14 @@ function AddMCPServerDialog({
 			setCommand("");
 			setArgs("");
 			setUrl("");
-			setHeaders("");
+			setEnv([]);
+			setHeaders([]);
 		},
 	});
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-w-md">
+			<DialogContent className="flex max-h-[calc(100dvh_-_2rem)] flex-col overflow-hidden sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
 						<Server className="size-4 text-primary" />
@@ -1324,7 +1318,7 @@ function AddMCPServerDialog({
 						{t("agents.detail.mcp.addDialog.description")}
 					</DialogDescription>
 				</DialogHeader>
-				<div className="space-y-4 py-2">
+				<div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-2">
 					<div className="space-y-1.5">
 						<Label>{t("agents.detail.mcp.addDialog.serverNameLabel")}</Label>
 						<Input
@@ -1372,6 +1366,7 @@ function AddMCPServerDialog({
 									onChange={(e) => setArgs(e.target.value)}
 								/>
 							</div>
+							<NameValueFields kind="env" rows={env} onChange={setEnv} />
 						</>
 					) : (
 						<>
@@ -1383,21 +1378,11 @@ function AddMCPServerDialog({
 									onChange={(e) => setUrl(e.target.value)}
 								/>
 							</div>
-							<div className="space-y-1.5">
-								<Label>
-									{t("agents.detail.mcp.addDialog.headersLabel")}{" "}
-									<span className="text-muted-foreground font-normal">
-										{t("agents.detail.mcp.addDialog.headersHint")}
-									</span>
-								</Label>
-								<Textarea
-									rows={3}
-									className="font-mono text-xs"
-									placeholder={"Authorization: Bearer <token>"}
-									value={headers}
-									onChange={(e) => setHeaders(e.target.value)}
-								/>
-							</div>
+							<NameValueFields
+								kind="header"
+								rows={headers}
+								onChange={setHeaders}
+							/>
 						</>
 					)}
 				</div>
@@ -1407,7 +1392,11 @@ function AddMCPServerDialog({
 					</Button>
 					<Button
 						onClick={() => addMutation.mutate()}
-						disabled={!serverName.trim() || addMutation.isPending}
+						disabled={
+							!serverName.trim() ||
+							rowsProblem(transport === "stdio" ? env : headers) !== null ||
+							addMutation.isPending
+						}
 					>
 						{addMutation.isPending ? (
 							<Spinner aria-hidden="true" />
@@ -1438,6 +1427,7 @@ function MCPServersTab({
 			: globalAgentMCPServersQueryOptions(agentId),
 	);
 	const [addOpen, setAddOpen] = useState(false);
+	const [editing, setEditing] = useState<AgentMCPServer | null>(null);
 
 	const mcpServersKey = (
 		projectId
@@ -1527,15 +1517,31 @@ function MCPServersTab({
 									disabled={!canWrite || toggleMutation.isPending}
 								/>
 								{canWrite && (
-									<Button
-										variant="ghost"
-										size="icon"
-										className="size-7 text-muted-foreground hover:text-destructive"
-										onClick={() => deleteMutation.mutate(s.id)}
-										disabled={deleteMutation.isPending}
-									>
-										<Trash2 className="size-3.5" />
-									</Button>
+									<>
+										<Button
+											variant="ghost"
+											size="icon"
+											className="size-7 text-muted-foreground"
+											aria-label={t("agents.detail.edit", {
+												name: s.server_name,
+											})}
+											onClick={() => setEditing(s)}
+										>
+											<Pencil className="size-3.5" />
+										</Button>
+										<Button
+											variant="ghost"
+											size="icon"
+											className="size-7 text-muted-foreground hover:text-destructive"
+											aria-label={t("agents.detail.remove", {
+												name: s.server_name,
+											})}
+											onClick={() => deleteMutation.mutate(s.id)}
+											disabled={deleteMutation.isPending}
+										>
+											<Trash2 className="size-3.5" />
+										</Button>
+									</>
 								)}
 							</div>
 						</div>
@@ -1565,6 +1571,14 @@ function MCPServersTab({
 				open={addOpen}
 				onOpenChange={setAddOpen}
 			/>
+			{editing && (
+				<EditMCPServerDialog
+					projectId={projectId}
+					agentId={agentId}
+					server={editing}
+					onClose={() => setEditing(null)}
+				/>
+			)}
 		</div>
 	);
 }
@@ -2031,6 +2045,7 @@ function EnvVarsTab({
 			: globalAgentEnvVarsQueryOptions(agentId),
 	);
 	const [addOpen, setAddOpen] = useState(false);
+	const [editing, setEditing] = useState<AgentEnvVar | null>(null);
 
 	const envVarsKey = (
 		projectId
@@ -2099,15 +2114,27 @@ function EnvVarsTab({
 								</div>
 							</div>
 							{canWrite && (
-								<Button
-									variant="ghost"
-									size="icon"
-									className="size-7 text-muted-foreground hover:text-destructive shrink-0"
-									onClick={() => deleteMutation.mutate(v.id)}
-									disabled={deleteMutation.isPending}
-								>
-									<Trash2 className="size-3.5" />
-								</Button>
+								<div className="flex items-center gap-2 shrink-0">
+									<Button
+										variant="ghost"
+										size="icon"
+										className="size-7 text-muted-foreground"
+										aria-label={t("agents.detail.edit", { name: v.key })}
+										onClick={() => setEditing(v)}
+									>
+										<Pencil className="size-3.5" />
+									</Button>
+									<Button
+										variant="ghost"
+										size="icon"
+										className="size-7 text-muted-foreground hover:text-destructive"
+										aria-label={t("agents.detail.remove", { name: v.key })}
+										onClick={() => deleteMutation.mutate(v.id)}
+										disabled={deleteMutation.isPending}
+									>
+										<Trash2 className="size-3.5" />
+									</Button>
+								</div>
 							)}
 						</div>
 					))}
@@ -2120,6 +2147,14 @@ function EnvVarsTab({
 				open={addOpen}
 				onOpenChange={setAddOpen}
 			/>
+			{editing && (
+				<EditEnvVarDialog
+					projectId={projectId}
+					agentId={agentId}
+					envVar={editing}
+					onClose={() => setEditing(null)}
+				/>
+			)}
 		</div>
 	);
 }

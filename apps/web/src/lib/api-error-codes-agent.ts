@@ -29,6 +29,9 @@ export const agentApiErrorCodes = {
 	AgentEnvVarKeyReserved: "AGENT_ENV_VAR_KEY_RESERVED",
 	AgentApiKeyReentryRequired: "AGENT_API_KEY_REENTRY_REQUIRED",
 	AgentEnvVarRedirectsApiKey: "AGENT_ENV_VAR_REDIRECTS_API_KEY",
+	// Sent from UpdateMCPServer when the URL, command or arguments change while
+	// a stored header or env value is kept — see edit-mcp-server-dialog.tsx.
+	AgentMCPSecretsReentryRequired: "AGENT_MCP_SECRETS_REENTRY_REQUIRED",
 	// Sent when granting access to a member who already holds a grant for
 	// this agent (usually a stale member picker) — see agent-detail.tsx's
 	// AccessTab.

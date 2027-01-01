@@ -302,6 +302,7 @@
 				"agentTypeProviderCLI": "Provider CLI",
 				"secretsTitle": "匯入後填寫",
 				"secretsHint": "這些環境變數不在設定包中。匯入時僅保留變數名稱與空值；請在匯入後設定值。",
+				"secretsWhere": "開啟代理人即可填寫：在「MCP 伺服器」中編輯伺服器，或在「環境」中編輯變數。",
 				"apply": "套用",
 				"applying": "套用中…",
 				"applyFailed": "匯入失敗，請重試。",
@@ -482,6 +483,8 @@
 				"activity": "活動",
 				"git": "Git"
 			},
+			"edit": "編輯 {{name}}",
+			"remove": "移除 {{name}}",
 			"globalRole": {
 				"title": "全域角色",
 				"description": "此代理人在全域範圍內可執行的操作，例如從首頁或管理員聊天中進行。至於在專案內可執行的操作，則取決於它在該專案中的角色。",
@@ -623,9 +626,29 @@
 					"argsHint": "（以空格分隔）",
 					"urlLabel": "URL",
 					"headersLabel": "請求標頭",
-					"headersHint": "（每行一個，名稱: 值）",
+					"envLabel": "環境變數",
 					"cancel": "取消",
 					"addServer": "新增伺服器"
+				},
+				"editDialog": {
+					"title": "編輯 MCP 伺服器",
+					"description": "如需變更名稱或傳輸方式，請新增另一個伺服器。",
+					"argsHint": "（每行一個）",
+					"reentryWarning": "已儲存的值不會傳給新的 URL、指令或參數。每個值都必須重新輸入或移除。",
+					"reentryRefused": "伺服器未儲存。URL、指令或參數已變更，因此每個已儲存的值都必須重新輸入或移除。",
+					"updateFailed": "更新 MCP 伺服器失敗，請再試一次。"
+				},
+				"values": {
+					"name": "名稱",
+					"value": "值",
+					"valueOf": "{{name}} 的值",
+					"unchanged": "未變更",
+					"savedHint": "已儲存的值不會顯示。留空即可保留已儲存的內容。匯入設定包後，在您填寫之前，已儲存的值為空白。",
+					"pasteHint": "儲存後不會再次顯示這些值。您可以在名稱欄位中一次貼上多行 {{example}}。",
+					"addHeader": "新增請求標頭",
+					"removeRow": "移除此列",
+					"incomplete": "每個新的列都需要名稱和值。",
+					"duplicate": "{{name}} 重複出現。"
 				},
 				"system": {
 					"title": "系統 MCP 伺服器",
@@ -654,6 +677,12 @@
 					"keyReserved": "該名稱已保留給沙箱本身使用，請改用其他名稱。",
 					"addFailed": "新增環境變數失敗，請再試一次。",
 					"redirectsApiKey": "此變數會改變已儲存的 API 金鑰的傳送位址。請在新增金鑰之前設定，或改用基礎 URL。"
+				},
+				"editDialog": {
+					"title": "編輯環境變數",
+					"description": "已儲存的值不會顯示。輸入新值即可取代。",
+					"valueLabel": "新值",
+					"updateFailed": "更新環境變數失敗，請再試一次。"
 				}
 			},
 			"skills": {

@@ -2,7 +2,7 @@
 // agents:write; a global agent is shared by every project it is invited into,
 // so the API asks for the workspace's.
 
-import { screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,7 +15,10 @@ vi.mock("./agent-detail-header", () => ({ AgentDetailHeader: () => null }));
 
 import {
 	type Agent,
+	type AgentEnvVar,
+	type AgentMCPServer,
 	type AgentScope,
+	agentEnvVarsQueryOptions,
 	agentMCPServersQueryOptions,
 	agentQueryOptions,
 } from "@/lib/agent-api";
@@ -57,7 +60,12 @@ function openAgent(
 		git_committer_email: "",
 		parallelism_limit: 1,
 	} as unknown as Agent);
-	client.setQueryData(agentMCPServersQueryOptions(P, A).queryKey, []);
+	client.setQueryData(agentMCPServersQueryOptions(P, A).queryKey, [
+		{ id: "s1", server_name: "tracker", transport: "stdio", is_enabled: true },
+	] as AgentMCPServer[]);
+	client.setQueryData(agentEnvVarsQueryOptions(P, A).queryKey, [
+		{ id: "v1", key: "GITHUB_TOKEN", value: "***" },
+	] as AgentEnvVar[]);
 	rerender(<AgentDetailView projectId={P} agentId={A} />);
 }
 
@@ -97,5 +105,31 @@ describe("AgentDetailView write access inside a project", () => {
 	it("the project's own agent stays read-only without agents:write in the project", async () => {
 		openAgent("project", { workspace: ["agents:write"] });
 		expect(await description()).toBeDisabled();
+	});
+
+	it.each([
+		{ tab: "MCP Servers", row: "tracker" },
+		{ tab: "Environment", row: "GITHUB_TOKEN" },
+	])("editing and removing a row need write access ($tab)", async ({
+		tab,
+		row,
+	}) => {
+		openAgent("project", {});
+		await userEvent.click(await screen.findByRole("tab", { name: tab }));
+		expect(screen.getByText(row)).toBeInTheDocument();
+		for (const action of ["Edit", "Remove"]) {
+			expect(
+				screen.queryByRole("button", { name: `${action} ${row}` }),
+			).not.toBeInTheDocument();
+		}
+		cleanup();
+
+		openAgent("project", { project: ["agents:write"] });
+		await userEvent.click(await screen.findByRole("tab", { name: tab }));
+		for (const action of ["Edit", "Remove"]) {
+			expect(
+				screen.getByRole("button", { name: `${action} ${row}` }),
+			).toBeInTheDocument();
+		}
 	});
 });

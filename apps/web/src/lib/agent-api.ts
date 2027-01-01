@@ -1091,17 +1091,24 @@ export async function addMCPServer(
 	return data.data;
 }
 
+/**
+ * A field that is left out stays as it is. `env` and `headers` replace the
+ * whole stored map; a name sent with the value "***" keeps its stored value.
+ */
+export interface MCPServerUpdate {
+	is_enabled?: boolean;
+	command?: string;
+	args?: string[];
+	url?: string | null;
+	env?: Record<string, string>;
+	headers?: Record<string, string>;
+}
+
 export async function updateMCPServer(
 	projectId: string,
 	agentId: string,
 	serverId: string,
-	payload: {
-		is_enabled?: boolean;
-		command?: string;
-		args?: string[];
-		url?: string | null;
-		headers?: Record<string, string>;
-	},
+	payload: MCPServerUpdate,
 ): Promise<AgentMCPServer> {
 	const { data } = await apiClient.instance.patch<
 		SuccessEnvelope<AgentMCPServer>
@@ -1293,13 +1300,7 @@ export async function addGlobalMCPServer(
 export async function updateGlobalMCPServer(
 	agentId: string,
 	serverId: string,
-	payload: {
-		is_enabled?: boolean;
-		command?: string;
-		args?: string[];
-		url?: string | null;
-		headers?: Record<string, string>;
-	},
+	payload: MCPServerUpdate,
 ): Promise<AgentMCPServer> {
 	const { data } = await apiClient.instance.patch<
 		SuccessEnvelope<AgentMCPServer>

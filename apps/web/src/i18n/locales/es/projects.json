@@ -302,6 +302,7 @@
 				"agentTypeProviderCLI": "Provider CLI",
 				"secretsTitle": "Introducir después de importar",
 				"secretsHint": "Estas variables de entorno no están en el paquete. Sus nombres se importaron con valores vacíos; establécelas después de importar.",
+				"secretsWhere": "Abre el agente para introducirlos: edita el servidor en Servidores MCP o la variable en Entorno.",
 				"apply": "Aplicar",
 				"applying": "Aplicando…",
 				"applyFailed": "La importación falló. Inténtalo de nuevo.",
@@ -482,6 +483,8 @@
 				"activity": "Actividad",
 				"git": "Git"
 			},
+			"edit": "Editar {{name}}",
+			"remove": "Quitar {{name}}",
 			"globalRole": {
 				"title": "Rol global",
 				"description": "Lo que este agente puede hacer a nivel global, por ejemplo desde el chat de inicio y de administración. Lo que puede hacer dentro de un proyecto depende de su rol en ese proyecto.",
@@ -624,9 +627,29 @@
 					"argsHint": "(separados por espacios)",
 					"urlLabel": "URL",
 					"headersLabel": "Cabeceras",
-					"headersHint": "(una por línea, Nombre: valor)",
+					"envLabel": "Variables de entorno",
 					"cancel": "Cancelar",
 					"addServer": "Añadir servidor"
+				},
+				"editDialog": {
+					"title": "Editar servidor MCP",
+					"description": "Para cambiar el nombre o el transporte, añade un servidor nuevo.",
+					"argsHint": "(uno por línea)",
+					"reentryWarning": "Los valores guardados no se pasan a una URL, un comando o unos argumentos nuevos. Hay que volver a introducir o quitar cada uno.",
+					"reentryRefused": "El servidor no se guardó. Cambiaron la URL, el comando o los argumentos, así que hay que volver a introducir o quitar cada valor guardado.",
+					"updateFailed": "No se pudo actualizar el servidor MCP. Inténtalo de nuevo."
+				},
+				"values": {
+					"name": "Nombre",
+					"value": "Valor",
+					"valueOf": "Valor de {{name}}",
+					"unchanged": "Sin cambios",
+					"savedHint": "Los valores guardados nunca se muestran. Deja un campo vacío para conservar lo guardado. Tras importar un paquete, los valores guardados están vacíos hasta que los introduzcas.",
+					"pasteHint": "Los valores no vuelven a mostrarse después de guardar. Puedes pegar varias líneas {{example}} en un campo de nombre.",
+					"addHeader": "Añadir cabecera",
+					"removeRow": "Quitar esta fila",
+					"incomplete": "Cada fila nueva necesita un nombre y un valor.",
+					"duplicate": "{{name}} aparece más de una vez."
 				},
 				"system": {
 					"title": "Servidores MCP del sistema",
@@ -655,6 +678,12 @@
 					"keyReserved": "Esa clave está reservada para el propio sandbox. Elige otra.",
 					"addFailed": "No se pudo añadir la variable de entorno. Inténtalo de nuevo.",
 					"redirectsApiKey": "Esta variable cambia adónde se envía la clave de API guardada. Defínela antes de añadir la clave o usa la URL base."
+				},
+				"editDialog": {
+					"title": "Editar variable de entorno",
+					"description": "El valor guardado nunca se muestra. Introduce uno nuevo para reemplazarlo.",
+					"valueLabel": "Valor nuevo",
+					"updateFailed": "No se pudo actualizar la variable de entorno. Inténtalo de nuevo."
 				}
 			},
 			"skills": {

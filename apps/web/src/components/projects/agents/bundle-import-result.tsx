@@ -92,7 +92,8 @@ export function BundleImportResult({
 						{t("agents.configBundle.import.secretsTitle")}
 					</p>
 					<p className="text-xs text-muted-foreground">
-						{t("agents.configBundle.import.secretsHint")}
+						{t("agents.configBundle.import.secretsHint")}{" "}
+						{t("agents.configBundle.import.secretsWhere")}
 					</p>
 					<div className="flex flex-wrap gap-1.5">
 						{result.secrets_required.map((secret) => (

@@ -302,6 +302,7 @@
 				"agentTypeProviderCLI": "Provider CLI",
 				"secretsTitle": "Importálás után megadandó",
 				"secretsHint": "Ezeket a környezeti változókat a csomag nem tartalmazza. A nevük üres értékkel került importálásra; az értéküket az importálás után állítsa be.",
+				"secretsWhere": "A megadásukhoz nyissa meg az agentet: szerkessze a szervert az MCP-szerverek, vagy a változót a Környezeti változók lapon.",
 				"apply": "Alkalmazás",
 				"applying": "Alkalmazás…",
 				"applyFailed": "Az importálás nem sikerült. Próbálja újra.",
@@ -482,6 +483,8 @@
 				"activity": "Tevékenység",
 				"git": "Git"
 			},
+			"edit": "{{name}} szerkesztése",
+			"remove": "{{name}} eltávolítása",
 			"globalRole": {
 				"title": "Globális szerepkör",
 				"description": "Mit tehet ez az agent globális szinten, például a kezdőlapi és az adminisztrátori csevegésből. Hogy egy projekten belül mit tehet, azt az adott projektben betöltött szerepköre határozza meg.",
@@ -623,9 +626,29 @@
 					"argsHint": "(szóközökkel tagolva)",
 					"urlLabel": "URL",
 					"headersLabel": "Fejlécek",
-					"headersHint": "(soronként egy, Név: érték)",
+					"envLabel": "Környezeti változók",
 					"cancel": "Mégse",
 					"addServer": "Szerver hozzáadása"
+				},
+				"editDialog": {
+					"title": "MCP-szerver szerkesztése",
+					"description": "A név vagy az átvitel módosításához adjon hozzá új szervert.",
+					"argsHint": "(soronként egy)",
+					"reentryWarning": "A mentett értékek nem kerülnek át új URL-hez, parancshoz vagy argumentumokhoz. Mindegyiket újra meg kell adni vagy el kell távolítani.",
+					"reentryRefused": "A szerver mentése nem történt meg. Az URL, a parancs vagy az argumentumok megváltoztak, ezért minden mentett értéket újra meg kell adni vagy el kell távolítani.",
+					"updateFailed": "Nem sikerült frissíteni az MCP-szervert. Próbálja újra."
+				},
+				"values": {
+					"name": "Név",
+					"value": "Érték",
+					"valueOf": "{{name}} értéke",
+					"unchanged": "Változatlan",
+					"savedHint": "A mentett értékek soha nem jelennek meg. Hagyja üresen a mezőt a mentett érték megtartásához. Csomag importálása után a mentett értékek üresek, amíg meg nem adja őket.",
+					"pasteHint": "Az értékek mentés után többé nem jelennek meg. Egy névmezőbe több {{example}} sort is beilleszthet.",
+					"addHeader": "Fejléc hozzáadása",
+					"removeRow": "Sor eltávolítása",
+					"incomplete": "Minden új sorhoz név és érték szükséges.",
+					"duplicate": "A(z) {{name}} többször szerepel."
 				},
 				"system": {
 					"title": "Rendszerszintű MCP-szerverek",
@@ -654,6 +677,12 @@
 					"keyReserved": "Ez a kulcs a sandbox számára van fenntartva. Válasszon másikat.",
 					"addFailed": "Nem sikerült hozzáadni a környezeti változót. Próbálja újra.",
 					"redirectsApiKey": "Ez a változó megváltoztatja, hová kerül a tárolt API-kulcs. Állítsd be a kulcs hozzáadása előtt, vagy használd az alap URL-t."
+				},
+				"editDialog": {
+					"title": "Környezeti változó szerkesztése",
+					"description": "A mentett érték soha nem jelenik meg. Adjon meg újat a lecseréléséhez.",
+					"valueLabel": "Új érték",
+					"updateFailed": "Nem sikerült frissíteni a környezeti változót. Próbálja újra."
 				}
 			},
 			"skills": {

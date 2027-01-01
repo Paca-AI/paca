@@ -302,6 +302,7 @@
 				"agentTypeProviderCLI": "Provider CLI",
 				"secretsTitle": "Cần nhập sau khi nhập",
 				"secretsHint": "Các biến môi trường này không có trong gói. Tên biến đã được nhập với giá trị rỗng; hãy đặt giá trị sau khi nhập.",
+				"secretsWhere": "Mở agent để điền các giá trị: sửa máy chủ trong mục Máy chủ MCP hoặc sửa biến trong mục Môi trường.",
 				"apply": "Áp dụng",
 				"applying": "Đang áp dụng…",
 				"applyFailed": "Nhập thất bại. Vui lòng thử lại.",
@@ -482,6 +483,8 @@
 				"activity": "Hoạt động",
 				"git": "Git"
 			},
+			"edit": "Sửa {{name}}",
+			"remove": "Gỡ {{name}}",
 			"globalRole": {
 				"title": "Vai trò toàn cục",
 				"description": "Những gì agent này được phép làm ở phạm vi toàn cục, ví dụ từ chat ở trang chủ và trang quản trị. Những gì nó được phép làm trong một dự án phụ thuộc vào vai trò của nó trong dự án đó.",
@@ -622,9 +625,29 @@
 					"argsHint": "(cách nhau bằng dấu cách)",
 					"urlLabel": "URL",
 					"headersLabel": "Tiêu đề HTTP",
-					"headersHint": "(mỗi dòng một, Tên: giá trị)",
+					"envLabel": "Biến môi trường",
 					"cancel": "Hủy",
 					"addServer": "Thêm máy chủ"
+				},
+				"editDialog": {
+					"title": "Sửa máy chủ MCP",
+					"description": "Để đổi tên hoặc phương thức truyền tải, hãy thêm một máy chủ mới.",
+					"argsHint": "(mỗi dòng một tham số)",
+					"reentryWarning": "Các giá trị đã lưu không được chuyển sang URL, lệnh hoặc tham số mới. Bạn phải nhập lại hoặc gỡ từng giá trị.",
+					"reentryRefused": "Máy chủ chưa được lưu. URL, lệnh hoặc tham số đã thay đổi, nên bạn phải nhập lại hoặc gỡ từng giá trị đã lưu.",
+					"updateFailed": "Không thể cập nhật máy chủ MCP. Vui lòng thử lại."
+				},
+				"values": {
+					"name": "Tên",
+					"value": "Giá trị",
+					"valueOf": "Giá trị của {{name}}",
+					"unchanged": "Không đổi",
+					"savedHint": "Giá trị đã lưu không bao giờ được hiển thị. Để trống một ô để giữ nguyên nội dung đã lưu. Sau khi nhập gói, các giá trị đã lưu vẫn trống cho đến khi bạn điền.",
+					"pasteHint": "Giá trị sẽ không hiển thị lại sau khi lưu. Bạn có thể dán nhiều dòng {{example}} vào ô tên.",
+					"addHeader": "Thêm tiêu đề HTTP",
+					"removeRow": "Gỡ dòng này",
+					"incomplete": "Mỗi dòng mới cần có tên và giá trị.",
+					"duplicate": "{{name}} xuất hiện nhiều lần."
 				},
 				"system": {
 					"title": "Máy chủ MCP hệ thống",
@@ -653,6 +676,12 @@
 					"keyReserved": "Khóa đó được dành riêng cho chính sandbox. Hãy chọn một khóa khác.",
 					"addFailed": "Không thể thêm biến môi trường. Vui lòng thử lại.",
 					"redirectsApiKey": "Biến này thay đổi nơi khóa API đã lưu được gửi đến. Hãy đặt biến trước khi thêm khóa, hoặc dùng URL gốc."
+				},
+				"editDialog": {
+					"title": "Sửa biến môi trường",
+					"description": "Giá trị đã lưu không bao giờ được hiển thị. Nhập giá trị mới để thay thế.",
+					"valueLabel": "Giá trị mới",
+					"updateFailed": "Không thể cập nhật biến môi trường. Vui lòng thử lại."
 				}
 			},
 			"skills": {
