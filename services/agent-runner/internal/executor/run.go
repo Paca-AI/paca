@@ -13,6 +13,7 @@ import (
 	"github.com/Paca-AI/agent-runner/internal/sandbox"
 )
 
+// Run starts one agent turn, including sandbox setup, lifecycle hooks, and ACP prompting.
 func (e *Executor) Run(ctx context.Context, cfg agent.Config, trigger agent.Trigger, resume *chatsandbox.State, onEvent func(acp.Event), onReady func()) (Result, error) {
 	ctx = hooks.WithResultSink(ctx, func(hook hooks.Hook, result hooks.Result) {
 		if onEvent != nil {

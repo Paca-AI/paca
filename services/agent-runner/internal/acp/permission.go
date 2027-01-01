@@ -98,9 +98,9 @@ func (t permissionToolCall) context(known gooseToolIdentity) (hooks.ToolContext,
 	return hooks.ToolContext{Name: name, Args: args, Status: t.Status}, candidates
 }
 
-type rpcResponse struct {
+	type rpcResponse struct {
 	JSONRPC string    `json:"jsonrpc"`
-	ID      int64     `json:"id"`
+	ID      rpcID     `json:"id"`
 	Result  any       `json:"result,omitempty"`
 	Error   *rpcError `json:"error,omitempty"`
 }
@@ -232,7 +232,7 @@ func (c *Client) handleServerRequest(
 
 func (c *Client) respond(
 	ctx context.Context,
-	id int64,
+	id rpcID,
 	sessionID string,
 	result any,
 	rpcErr *rpcError,

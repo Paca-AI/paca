@@ -3,12 +3,12 @@ package executor
 import (
 	"context"
 	"fmt"
-	"github.com/google/uuid"
 
 	"github.com/Paca-AI/agent-runner/internal/acp"
 	"github.com/Paca-AI/agent-runner/internal/agent"
 	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
 	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/google/uuid"
 )
 
 func (e *Executor) finishColdStartEnvironment(ctx context.Context, turnCtx context.Context, cfg agent.Config, trigger agent.Trigger, environmentID uuid.UUID, env *postgres.Environment, forwards []*postgres.PortForward, secretKey string, containerEnv map[string]string, mcpServers []acp.MCPServerConfig, image string, envNote string) (*acp.Client, string, string, string, bool, error) {
@@ -53,12 +53,12 @@ func (e *Executor) finishColdStartEnvironment(ctx context.Context, turnCtx conte
 	// stop racing this attach, say), and proceeding on a stale "it looked
 	// fine a moment ago" would be just as wrong for status as for
 	// BackendRef.
-	env, err = e.envRepo.FindEnvironmentByID(ctx, environmentID)
+	currentEnv, err := e.envRepo.FindEnvironmentByID(ctx, environmentID)
 	if err != nil {
 		return nil, "", "", "", false, fmt.Errorf("executor: re-check environment %s after acquiring start lock: %w", environmentID, err)
 	}
-	if !environmentReadyToStart(env) {
-		return nil, "", "", "", false, fmt.Errorf("executor: environment is not ready (environment_id=%s, status=%s)", environmentID, env.Status)
+	if !environmentReadyToStart(currentEnv) {
+		return nil, "", "", "", false, fmt.Errorf("executor: environment is not ready (environment_id=%s, status=%s)", environmentID, currentEnv.Status)
 	}
 
 	// Always calls StartEnvironment, even if env.Status already says
@@ -74,17 +74,17 @@ func (e *Executor) finishColdStartEnvironment(ctx context.Context, turnCtx conte
 	if cfg.AgentType != agent.AgentTypeProviderCLI {
 		_, keyEnvVar = resolveProviderEnv(cfg.LLMProvider)
 	}
-	handle, err := e.sandboxMgr.StartEnvironment(ctx, *env.BackendRef, sandbox.EnvironmentConfig{
+	handle, err := e.sandboxMgr.StartEnvironment(ctx, *currentEnv.BackendRef, sandbox.EnvironmentConfig{
 		EnvironmentID:   environmentID.String(),
 		Image:           image,
 		Env:             containerEnv,
 		LLMKeyEnvVar:    keyEnvVar,
-		CPULimit:        env.CPULimit,
-		MemoryLimit:     env.MemoryLimit,
-		DiskLimitGB:     env.DiskLimitGB,
-		DockerEnabled:   env.DockerEnabled,
+		CPULimit:        currentEnv.CPULimit,
+		MemoryLimit:     currentEnv.MemoryLimit,
+		DiskLimitGB:     currentEnv.DiskLimitGB,
+		DockerEnabled:   currentEnv.DockerEnabled,
 		SecretKey:       secretKey,
-		PortMappings:    environmentPortMappings(env, forwards),
+		PortMappings:    environmentPortMappings(currentEnv, forwards),
 		MCPDevSourceDir: e.opts.MCPDevSourceDir,
 	})
 	if err != nil {
@@ -102,7 +102,7 @@ func (e *Executor) finishColdStartEnvironment(ctx context.Context, turnCtx conte
 	// it through non-nil so the COALESCE below persists the new value; nil
 	// (leave backend_ref as-is) on the ordinary path where nothing changed.
 	var newBackendRef *string
-	if handle.BackendRef != "" && handle.BackendRef != *env.BackendRef {
+	if handle.BackendRef != "" && handle.BackendRef != *currentEnv.BackendRef {
 		newBackendRef = &handle.BackendRef
 	}
 	// ClaimEnvironmentRunning, not a plain UpdateEnvironmentStatus: the

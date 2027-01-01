@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
+// StartConversationHeartbeat touches a running conversation immediately and periodically until stopped.
 func (h *Handler) StartConversationHeartbeat(ctx context.Context, conversationID uuid.UUID) func() {
 	if h.ConvRepo == nil {
 		return func() {}
