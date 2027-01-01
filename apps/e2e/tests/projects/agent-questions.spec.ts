@@ -278,9 +278,7 @@ test.describe("Mentions written as plain text become mention badges", () => {
 		await postComment(request, task, [paragraph(text(`@admin${suffix}`))]);
 
 		const [comment] = await listComments(request, task);
-		expect(mentions(comment.content).map((m) => m.props.id)).toEqual([
-			admin.id,
-		]);
+		expect(mentions(comment.content).map((m) => m.props.id)).toEqual([admin.id]);
 		expect(plainText(comment.content)).toBe(suffix);
 	});
 

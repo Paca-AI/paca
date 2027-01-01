@@ -50,6 +50,14 @@ func TestCreateTask_NotifiesMentionedUsers(t *testing.T) {
 		t.Fatalf("update: got %d, notified %v", w.Code, notify.taskMentions)
 	}
 
+	// An edit tells only the person it adds.
+	kim := uuid.New()
+	w = serveAs(r, newReq(t, http.MethodPatch, tasksURL+"/"+taskID.String(), map[string]any{"description": mentionBlocks(pat, kim)}), actor)
+	want = append(want, mentionCall{kim, actor, projectID, taskID})
+	if w.Code != http.StatusOK || !slices.Equal(notify.taskMentions, want) {
+		t.Fatalf("second update: got %d, notified %v, want %v", w.Code, notify.taskMentions, want)
+	}
+
 	// Nothing to notify about: no description, or one that mentions nobody.
 	for _, body := range []map[string]any{
 		{"title": "Plain"},
