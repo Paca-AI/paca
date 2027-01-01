@@ -792,6 +792,96 @@ test.describe("A global agent's page inside a project", () => {
 });
 
 // ===========================================================================
+// Rule: The secret values of an agent's MCP servers
+// ===========================================================================
+
+test.describe("The secret values of an agent's MCP servers", () => {
+	test.beforeEach(async ({ request, context }) => {
+		await cleanup(request);
+		await context.clearCookies();
+	});
+
+	test.afterEach(async ({ request }) => {
+		await cleanup(request);
+	});
+
+	test("A stdio server gets its environment values in the web and keeps them when it is edited", async ({
+		page,
+		request,
+	}) => {
+		const secret = `e2e-secret-${RUN_ID}`;
+		const projectId = await createProject(
+			request,
+			`${PROJECT_PREFIX}MCP_PROJECT_${RUN_ID}`,
+		);
+		const agent = await createProjectAgent(
+			request,
+			projectId,
+			`${PROJECT_PREFIX}MCP_BOT_${RUN_ID}`,
+		);
+		const storedServer = async () => {
+			const response = await request.get(
+				`${API_URL}/projects/${projectId}/agents/${agent.id}/mcp-servers`,
+			);
+			expect(response.ok()).toBeTruthy();
+			const body = await response.text();
+			expect(body).not.toContain(secret);
+			return JSON.parse(body).data.items[0];
+		};
+
+		await signIn(page);
+		await page.goto(`${agentsUrl(projectId)}/${agent.id}`);
+		await page.getByRole("tab", { name: "MCP Servers" }).click();
+		await page.getByRole("button", { name: "Add server" }).click();
+
+		const addDialog = page.getByRole("dialog", { name: "Add MCP Server" });
+		await addDialog.getByPlaceholder("filesystem").fill("tracker");
+		await addDialog.getByPlaceholder("npx").fill("npx");
+		await addDialog.getByRole("button", { name: "Add variable" }).click();
+		await addDialog.getByLabel("Name", { exact: true }).fill("E2E_TOKEN");
+		await addDialog.getByLabel("Value of E2E_TOKEN").fill(secret);
+		await addDialog.getByRole("button", { name: "Add server" }).click();
+		await expect(addDialog).toBeHidden();
+		expect((await storedServer()).env).toEqual({ E2E_TOKEN: "***" });
+
+		const editDialog = page.getByRole("dialog", { name: "Edit MCP Server" });
+		const save = editDialog.getByRole("button", { name: "Save changes" });
+		await page.getByRole("button", { name: "Edit tracker" }).click();
+		await expect(editDialog.getByLabel("Value of E2E_TOKEN")).toHaveValue("");
+		await editDialog.getByRole("button", { name: "Add variable" }).click();
+		await editDialog.getByLabel("Name", { exact: true }).fill("E2E_REGION");
+		await editDialog.getByLabel("Value of E2E_REGION").fill("eu-west");
+		await save.click();
+		await expect(editDialog).toBeHidden();
+		expect((await storedServer()).env).toEqual({
+			E2E_TOKEN: "***",
+			E2E_REGION: "***",
+		});
+
+		// The API refuses a new command only while a value is really stored, so
+		// the refusal shows that the edit above kept the token.
+		await page.getByRole("button", { name: "Edit tracker" }).click();
+		await editDialog.getByLabel("Command").fill("uvx");
+		await editDialog.getByLabel("Value of E2E_REGION").fill("eu-west");
+		await expect(
+			editDialog.getByText("Each one must be entered again or removed."),
+		).toBeVisible();
+		await save.click();
+		await expect(editDialog.getByRole("alert")).toContainText(
+			"The server was not saved.",
+		);
+		expect((await storedServer()).command).toBe("npx");
+
+		await editDialog.getByLabel("Value of E2E_TOKEN").fill(secret);
+		await save.click();
+		await expect(editDialog).toBeHidden();
+		const saved = await storedServer();
+		expect(saved.command).toBe("uvx");
+		expect(saved.env).toEqual({ E2E_TOKEN: "***", E2E_REGION: "***" });
+	});
+});
+
+// ===========================================================================
 // Rule: Deleting a project agent
 // ===========================================================================
 
