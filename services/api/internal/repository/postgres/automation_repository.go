@@ -610,10 +610,64 @@ func (r *AutomationRepository) UpdateNode(ctx context.Context, n *automationdom.
 	return err
 }
 
-// DeleteNode implements automationdom.Repository.DeleteNode.
+// DeleteNode implements automationdom.Repository.DeleteNode. The pauses at the
+// node are deleted with it (ON DELETE CASCADE), and with them what would have
+// resumed those runs, so the runs that wait for nothing else end here.
 func (r *AutomationRepository) DeleteNode(ctx context.Context, id uuid.UUID) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM automation_nodes WHERE id = $1`, id.String())
-	return err
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		// Keeps a walk from pausing at the node between the two statements below.
+		if _, err := tx.ExecContext(ctx, `SELECT 1 FROM automation_nodes WHERE id = $1 FOR UPDATE`, id.String()); err != nil {
+			return err
+		}
+		var runIDs []string
+		if err := tx.SelectContext(ctx, &runIDs, `
+			SELECT run_id FROM automation_pending_delays WHERE node_id = $1
+			UNION
+			SELECT run_id FROM automation_pending_agent_waits WHERE node_id = $1`, id.String()); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM automation_nodes WHERE id = $1`, id.String()); err != nil {
+			return err
+		}
+		if len(runIDs) == 0 {
+			return nil
+		}
+		_, err := endOrphanedRuns(ctx, tx, "the step this run was paused at was removed from the automation",
+			`r.id = ANY($2::uuid[])`, runIDs)
+		return err
+	})
+}
+
+// endOrphanedRuns ends, as failed, the runs matching where that are marked
+// running although no pause is left that would resume them. The reason goes on
+// a step at their trigger, the one node that a run is sure to still have. where
+// is a condition on automation_runs r whose argument is $2.
+func endOrphanedRuns(ctx context.Context, ex sqlx.ExecerContext, reason, where string, arg any) (int, error) {
+	res, err := ex.ExecContext(ctx, `
+		WITH ended AS (
+			UPDATE automation_runs r SET status = 'failed', finished_at = NOW()
+			WHERE r.status = 'running' AND `+where+`
+			  AND NOT EXISTS (SELECT 1 FROM automation_pending_delays d WHERE d.run_id = r.id)
+			  AND NOT EXISTS (SELECT 1 FROM automation_pending_agent_waits w WHERE w.run_id = r.id)
+			RETURNING r.id, r.trigger_node_id
+		)
+		INSERT INTO automation_run_steps (run_id, node_id, status, error)
+		SELECT id, trigger_node_id, 'failed', $1 FROM ended`, reason, arg)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}
+
+// EndOrphanedRuns ends every run that is marked running, waits for nothing and
+// has done nothing since idleSince, and returns how many there were. Such a run
+// lost its walk (the server stopped in the middle of it) or the pause that
+// would have resumed it. idleSince has to be longer ago than any single step
+// takes, because a walk that is under way waits for nothing either.
+func (r *AutomationRepository) EndOrphanedRuns(ctx context.Context, idleSince time.Time) (int, error) {
+	return endOrphanedRuns(ctx, r.db, "this run was interrupted and cannot continue", `r.started_at < $2
+			  AND NOT EXISTS (SELECT 1 FROM automation_run_steps s WHERE s.run_id = r.id AND s.executed_at >= $2)`, idleSince)
 }
 
 // --- Edges ------------------------------------------------------------------

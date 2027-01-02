@@ -17,7 +17,19 @@ const (
 	// of minutes, and a full minute of imprecision on top of that would be
 	// visibly wrong.
 	waitSchedulerInterval = 15 * time.Second
+	// orphanedRunInterval is how often runs that nothing will resume are
+	// looked for, and orphanedRunIdle how long a run must have done nothing to
+	// count as one. A walk that is under way waits for nothing either, so the
+	// latter is far longer than any single step may take.
+	orphanedRunInterval = time.Hour
+	orphanedRunIdle     = time.Hour
 )
+
+// OrphanedRunEnder ends the runs that are marked running although nothing will
+// resume them, if they have done nothing since idleSince.
+type OrphanedRunEnder interface {
+	EndOrphanedRuns(ctx context.Context, idleSince time.Time) (int, error)
+}
 
 // releaseLockScript deletes leaderKey only if it still holds this holder's
 // own token — a plain Del (used by DueDateScheduler/CronScheduler, where a
@@ -73,6 +85,9 @@ type WaitScheduler struct {
 	log       *slog.Logger
 	stopCh    chan struct{}
 	doneCh    chan struct{}
+
+	orphans     OrphanedRunEnder // nil: orphaned runs are left alone
+	orphansNext time.Time
 }
 
 // NewWaitScheduler creates a scheduler that resumes due delays through
@@ -101,6 +116,13 @@ func (s *WaitScheduler) WithInterval(d time.Duration) *WaitScheduler {
 // (parallel tests sharing one physical Redis instance).
 func (s *WaitScheduler) WithLeaderKey(key string) *WaitScheduler {
 	s.leaderKey = key
+	return s
+}
+
+// WithOrphanedRuns makes the scheduler also end, once an hour, the runs that
+// have nothing left to wait for.
+func (s *WaitScheduler) WithOrphanedRuns(ender OrphanedRunEnder) *WaitScheduler {
+	s.orphans = ender
 	return s
 }
 
@@ -179,6 +201,7 @@ func (s *WaitScheduler) tick(ctx context.Context) {
 		return
 	}
 	defer s.releaseLock(ctx, token)
+	s.endOrphanedRuns(ctx, time.Now())
 
 	delays, err := s.consumer.repo.ListDueDelays(ctx)
 	if err != nil {
@@ -212,5 +235,18 @@ func (s *WaitScheduler) tick(ctx context.Context) {
 		if err := s.consumer.finalizeRunIfDone(ctx, delay.RunID); err != nil {
 			s.log.Error("wait scheduler: finalize run", "run_id", delay.RunID, "err", err)
 		}
+	}
+}
+
+func (s *WaitScheduler) endOrphanedRuns(ctx context.Context, now time.Time) {
+	if s.orphans == nil || now.Before(s.orphansNext) {
+		return
+	}
+	s.orphansNext = now.Add(orphanedRunInterval)
+	n, err := s.orphans.EndOrphanedRuns(ctx, now.Add(-orphanedRunIdle))
+	if err != nil {
+		s.log.Error("wait scheduler: end orphaned runs", "err", err)
+	} else if n > 0 {
+		s.log.Info("wait scheduler: ended orphaned runs", "count", n)
 	}
 }

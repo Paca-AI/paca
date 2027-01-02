@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -444,6 +445,9 @@ type fakePauseResumeRepo struct {
 	pendingDelays map[uuid.UUID]*automationdom.PendingDelay     // keyed by delay ID
 	runSteps      []*automationdom.RunStep
 	runs          map[uuid.UUID]*automationdom.Run
+	// findAutomationErr and createPauseErr make the matching calls fail.
+	findAutomationErr error
+	createPauseErr    error
 }
 
 func (f *fakePauseResumeRepo) ListEnabledTriggerNodesByType(context.Context, uuid.UUID, automationdom.TriggerType) ([]*automationdom.Node, error) {
@@ -456,7 +460,7 @@ func (f *fakePauseResumeRepo) FindAutomationByNodeID(context.Context, uuid.UUID)
 	return f.automation, nil
 }
 func (f *fakePauseResumeRepo) FindAutomationByID(context.Context, uuid.UUID) (*automationdom.Automation, error) {
-	return f.automation, nil
+	return f.automation, f.findAutomationErr
 }
 func (f *fakePauseResumeRepo) FindNodeByID(context.Context, uuid.UUID) (*automationdom.Node, error) {
 	return nil, automationdom.ErrNodeNotFound
@@ -494,6 +498,9 @@ func (f *fakePauseResumeRepo) ListRunStepsByRun(_ context.Context, runID uuid.UU
 	return out, nil
 }
 func (f *fakePauseResumeRepo) CreatePendingAgentWait(_ context.Context, w *automationdom.PendingAgentWait) error {
+	if f.createPauseErr != nil {
+		return f.createPauseErr
+	}
 	if f.pendingWaits == nil {
 		f.pendingWaits = map[uuid.UUID]*automationdom.PendingAgentWait{}
 	}
@@ -541,6 +548,9 @@ func (f *fakePauseResumeRepo) DeletePendingAgentWaitAndCountRemaining(_ context.
 	return count, nil
 }
 func (f *fakePauseResumeRepo) CreatePendingDelay(_ context.Context, d *automationdom.PendingDelay) error {
+	if f.createPauseErr != nil {
+		return f.createPauseErr
+	}
 	if f.pendingDelays == nil {
 		f.pendingDelays = map[uuid.UUID]*automationdom.PendingDelay{}
 	}
@@ -1071,6 +1081,148 @@ func TestWaitPauseResume_SprintTriggered_PreservesSprintContext(t *testing.T) {
 		if s.Status == automationdom.RunStepFailed {
 			t.Fatalf("expected no failed run step, got %+v", s)
 		}
+	}
+}
+
+// resolveDueDelay does for the fixture's one delay what WaitScheduler.tick
+// does for a due one, and returns the error that would leave it for a retry.
+func resolveDueDelay(t *testing.T, c *AutomationConsumer, repo *fakePauseResumeRepo) error {
+	t.Helper()
+	ctx := context.Background()
+	for _, d := range repo.pendingDelays {
+		if err := c.resumeAfterDelay(ctx, d); err != nil {
+			return err
+		}
+		if err := repo.DeletePendingDelay(ctx, d.ID); err != nil {
+			t.Fatalf("DeletePendingDelay: %v", err)
+		}
+		if err := c.finalizeRunIfDone(ctx, d.RunID); err != nil {
+			t.Fatalf("finalizeRunIfDone: %v", err)
+		}
+	}
+	return nil
+}
+
+func failedStepErrors(repo *fakePauseResumeRepo) []string {
+	var out []string
+	for _, s := range repo.runSteps {
+		if s.Status == automationdom.RunStepFailed {
+			out = append(out, s.Error)
+		}
+	}
+	return out
+}
+
+// What a paused run needs can be deleted while it waits. Retrying cannot bring
+// it back, so the run has to end and say why, not stay "running" for ever.
+func TestWaitPauseResume_EndsTheRunWhenWhatItNeedsIsGone(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fixture func(t *testing.T) (*AutomationConsumer, *fakePauseResumeRepo, uuid.UUID)
+		want    string
+	}{
+		"task": {func(t *testing.T) (*AutomationConsumer, *fakePauseResumeRepo, uuid.UUID) {
+			c, repo, _, runID := newWaitPauseFixture(t)
+			c.taskRepo = &fakeAutomationTaskReader{}
+			return c, repo, runID
+		}, "the task was deleted while this run was paused"},
+		"sprint": {func(t *testing.T) (*AutomationConsumer, *fakePauseResumeRepo, uuid.UUID) {
+			c, repo, _, runID := newSprintWaitPauseFixture(t)
+			c.sprintRepo = &fakeSprintReader{}
+			return c, repo, runID
+		}, "the sprint was deleted while this run was paused"},
+		"automation": {func(t *testing.T) (*AutomationConsumer, *fakePauseResumeRepo, uuid.UUID) {
+			c, repo, _, runID := newWaitPauseFixture(t)
+			repo.automation, repo.findAutomationErr = nil, automationdom.ErrNotFound
+			return c, repo, runID
+		}, "the automation was deleted while this run was paused"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, repo, runID := tc.fixture(t)
+			if err := resolveDueDelay(t, c, repo); err != nil {
+				t.Fatalf("the delay would be retried for ever: %v", err)
+			}
+			if run := repo.runs[runID]; run.Status != automationdom.RunStatusFailed || run.FinishedAt == nil {
+				t.Errorf("run = %+v, want it finished as failed", run)
+			}
+			if got := failedStepErrors(repo); len(got) != 1 || got[0] != tc.want {
+				t.Errorf("failed steps = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestWaitPauseResume_KeepsTheDelayWhenTheDatabaseFails(t *testing.T) {
+	c, repo, _, runID := newWaitPauseFixture(t)
+	repo.findAutomationErr = errors.New("connection refused")
+	if err := resolveDueDelay(t, c, repo); err == nil {
+		t.Fatal("expected an error, so that the next tick tries again")
+	}
+	if len(repo.pendingDelays) != 1 || len(failedStepErrors(repo)) != 0 || repo.runs[runID].Status != automationdom.RunStatusRunning {
+		t.Fatalf("expected the run to keep waiting, got run %+v, failed steps %q", repo.runs[runID], failedStepErrors(repo))
+	}
+}
+
+// The same for a run paused at an agent: an error here is redelivered for ever.
+func TestPauseResume_EndsTheRunWhenTheAutomationIsGone(t *testing.T) {
+	for _, status := range []string{"finished", "failed"} {
+		t.Run(status, func(t *testing.T) {
+			c, _, repo, updater, runID, _, _ := newPauseResumeFixture(t)
+			repo.automation, repo.findAutomationErr = nil, automationdom.ErrNotFound
+			for _, wait := range repo.pendingWaits {
+				if err := c.resumeWalk(context.Background(), wait, status); err != nil {
+					t.Fatalf("resumeWalk: %v", err)
+				}
+			}
+			if err := c.finalizeRunIfDone(context.Background(), runID); err != nil {
+				t.Fatal(err)
+			}
+			if got := repo.runs[runID].Status; got != automationdom.RunStatusFailed || len(repo.pendingWaits) != 0 || updater.calls != 0 {
+				t.Errorf("run %s, %d waits left, %d updates; want failed, 0, 0", got, len(repo.pendingWaits), updater.calls)
+			}
+		})
+	}
+}
+
+// A walk that cannot store its pause has nothing that would ever resume it.
+// It used to end as completed, without the steps behind the pause.
+func TestWalk_FailsTheRunWhenItsPauseCannotBeStored(t *testing.T) {
+	minutes := 1
+	memberID := uuid.New()
+	for name, tc := range map[string]struct {
+		nodeType automationdom.ActionType
+		cfg      automationdom.ActionConfig
+	}{
+		"wait":             {automationdom.ActionWait, automationdom.ActionConfig{WaitMinutes: &minutes}},
+		"trigger_ai_agent": {automationdom.ActionTriggerAIAgent, automationdom.ActionConfig{MemberID: &memberID, Message: "please help"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agentID := uuid.New()
+			cfg, _ := json.Marshal(tc.cfg)
+			automationID, runID := uuid.New(), uuid.New()
+			node := &automationdom.Node{ID: uuid.New(), AutomationID: automationID, Kind: automationdom.KindAction, Type: string(tc.nodeType), Config: cfg}
+			repo := &fakePauseResumeRepo{
+				automation:     &automationdom.Automation{ID: automationID, Status: automationdom.StatusActive},
+				createPauseErr: errors.New("connection refused"),
+			}
+			c := &AutomationConsumer{
+				repo:           repo,
+				memberRepo:     &fakeAutomationMemberReader{member: &projectdom.ProjectMember{MemberType: "agent", AgentID: &agentID}},
+				agentMessenger: &fakeAgentMessenger{},
+				log:            discardLogger(),
+			}
+			_ = repo.CreateRun(context.Background(), &automationdom.Run{ID: runID, AutomationID: automationID, Status: automationdom.RunStatusRunning})
+			w := &walker{
+				consumer: c, runID: runID, visited: map[uuid.UUID]bool{},
+				nodesByID: map[uuid.UUID]*automationdom.Node{node.ID: node},
+			}
+			w.walk(context.Background(), node.ID)
+			if err := c.finalizeRunIfDone(context.Background(), runID); err != nil {
+				t.Fatal(err)
+			}
+			if got := repo.runs[runID].Status; got != automationdom.RunStatusFailed {
+				t.Errorf("run status = %s, want failed; steps %+v", got, repo.runSteps)
+			}
+		})
 	}
 }
 
@@ -2047,7 +2199,7 @@ type fakeAutomationTaskReader struct {
 func (f *fakeAutomationTaskReader) FindTaskByID(_ context.Context, id uuid.UUID) (*taskdom.Task, error) {
 	t, ok := f.byID[id]
 	if !ok {
-		return nil, fmt.Errorf("task %s not found", id)
+		return nil, taskdom.ErrTaskNotFound
 	}
 	return t, nil
 }

@@ -1994,6 +1994,54 @@ func TestE2EAutomationEngine_WaitNodePausesNextNodeUntilDelayElapses(t *testing.
 	waitForAutomationRunStatus(t, env, ownerClient, ownerToken, projID, automationID, "completed", 10*time.Second)
 }
 
+// A run that waits when its task is deleted can never go on. The scheduler used
+// to fail on it at every tick for ever, and the run stayed "running".
+func TestE2EAutomationEngine_WaitNodeRunEndsWhenItsTaskIsDeleted(t *testing.T) {
+	t.Parallel()
+	env := newE2EEnv(t)
+	consumer := startAutomationConsumer(t, env)
+	waitScheduler := worker.NewWaitScheduler(env.redisClient, consumer, slog.New(slog.NewTextHandler(os.Stdout, nil))).
+		WithInterval(200 * time.Millisecond).
+		WithLeaderKey("e2e." + uuid.NewString())
+	waitScheduler.Start(env.ctx)
+	t.Cleanup(waitScheduler.Stop)
+
+	username := "automation-wait-deleted-" + uuid.NewString()
+	seedTaskMemberUser(t, env, username, "automationwaitowner1")
+	client, token := taskMemberLogin(t, env, username, "automationwaitowner1")
+	projID := createProjectForTasksViaAPI(t, env, client, token)
+	inProgressID := statusIDByName(listTaskStatusesViaAPI(t, env, client, token, projID), "In Progress")
+	task := createTaskViaAPI(t, env, client, token, projID, "Deleted while its run waits")
+
+	automationID := createAutomationViaAPI(t, env, client, token, projID, "Wait, then the task is gone")
+	trigger := addAutomationNodeViaAPI(t, env, client, token, projID, automationID,
+		"trigger", "status_changed", map[string]any{"status_id": inProgressID})
+	wait := addAutomationNodeViaAPI(t, env, client, token, projID, automationID,
+		"action", "wait", map[string]any{"wait_minutes": 1})
+	addAutomationEdgeViaAPI(t, env, client, token, projID, automationID, trigger["id"].(string), wait["id"].(string))
+	activateAutomationViaAPI(t, env, client, token, projID, automationID)
+	setTaskStatusViaAPI(t, env, client, token, projID, task, inProgressID)
+	waitForAutomationRunStatus(t, env, client, token, projID, automationID, "running", 10*time.Second)
+
+	mustDoJSON(t, env, client, http.MethodDelete, "/api/v1/projects/"+projID+"/tasks/"+task, nil, http.StatusOK)
+	deadline := time.Now().Add(10 * time.Second)
+	for due := int64(0); due == 0; time.Sleep(100 * time.Millisecond) {
+		res, err := env.db.ExecContext(env.ctx, `UPDATE automation_pending_delays SET resume_at = NOW() - INTERVAL '1 second' WHERE automation_id = $1`, automationID)
+		if err != nil {
+			t.Fatalf("force delay due: %v", err)
+		}
+		if due, _ = res.RowsAffected(); due == 0 && time.Now().After(deadline) {
+			t.Fatal("timed out waiting for the pending delay")
+		}
+	}
+
+	waitForAutomationRunStatus(t, env, client, token, projID, automationID, "failed", 10*time.Second)
+	var left int
+	if err := env.db.GetContext(env.ctx, &left, `SELECT COUNT(*) FROM automation_pending_delays WHERE automation_id = $1`, automationID); err != nil || left != 0 {
+		t.Fatalf("%d delays left to retry, err %v; want none", left, err)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Engine: condition fields/operators beyond importance greater_than
 // ---------------------------------------------------------------------------
