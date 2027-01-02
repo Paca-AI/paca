@@ -107,6 +107,16 @@ func (r *fakeNotificationRepo) MarkAsRead(_ context.Context, id, userID uuid.UUI
 	return nil
 }
 
+func (r *fakeNotificationRepo) MarkClosed(_ context.Context, id uuid.UUID) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if n, ok := r.data[id]; ok && n.ReadAt == nil {
+		now := time.Now()
+		n.ReadAt = &now
+	}
+	return nil
+}
+
 func (r *fakeNotificationRepo) MarkAllAsRead(_ context.Context, userID uuid.UUID) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

@@ -643,10 +643,12 @@ func New(cfg *config.Config) (*App, error) {
 	// status — see worker.AgentQueueConsumer's doc comment.
 	agentQueueConsumer := worker.NewAgentQueueConsumer(redisClient, agentRepo, agentService, log)
 
-	// Notifies a conversation's owner when its agent asks them a question
+	// Notifies a conversation's owner, or the person who made the automation
+	// that started it, when its agent asks a question
 	// (the ask_user_question MCP tool) — detected from the conversation event
 	// stream, so no agent-facing API is involved.
-	questionConsumer := worker.NewQuestionNotificationConsumer(redisClient, agentRepo, projectRepo, notificationService, log)
+	questionConsumer := worker.NewQuestionNotificationConsumer(redisClient, agentRepo, projectRepo, notificationService, log).
+		WithAutomations(automationRepo, authorizer)
 
 	// Lets an agent that opted in react to comments on the tasks it is
 	// assigned to without being @-mentioned — detected from the activity

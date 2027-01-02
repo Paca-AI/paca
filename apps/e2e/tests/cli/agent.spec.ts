@@ -328,7 +328,7 @@ test.describe("Running an agent on this computer", () => {
 			expect(await event(asked, "permission_resolved")).toBeUndefined();
 
 			// The person who started the chat is told, as long as it waits.
-			const unread = async () => {
+			const unread = async (conversation = asked) => {
 				const res = await request.get(`${API_URL}/users/me/notifications`);
 				expect(res.ok(), await res.text()).toBeTruthy();
 				const { items } = (await res.json()).data as {
@@ -341,11 +341,11 @@ test.describe("Running an agent on this computer", () => {
 				return items.filter(
 					(n) =>
 						n.type === "question" &&
-						asked.endsWith(`/${n.conversation_id}`) &&
+						conversation.endsWith(`/${n.conversation_id}`) &&
 						!n.read_at,
 				).length;
 			};
-			await expect.poll(unread, { timeout: 30_000 }).toBe(1);
+			await expect.poll(() => unread(), { timeout: 30_000 }).toBe(1);
 
 			const rejected = await request.post(answerUrl, {
 				data: { option_id: "no" },
@@ -360,7 +360,7 @@ test.describe("Running an agent on this computer", () => {
 			expect(
 				JSON.stringify(await waitForEvent(asked, "agent_message_chunk")),
 			).toContain("The answer was: no.");
-			await expect.poll(unread, { timeout: 30_000 }).toBe(0);
+			await expect.poll(() => unread(), { timeout: 30_000 }).toBe(0);
 			const again = await request.post(answerUrl, {
 				data: { option_id: "yes" },
 			});
@@ -373,6 +373,86 @@ test.describe("Running an agent on this computer", () => {
 			expect(await waitForEvent(stopped, "permission_resolved")).toMatchObject({
 				outcome: "cancelled",
 			});
+
+			// Nobody starts an automation's agent, so its maker is told.
+			const project = `${API_URL}/projects/${projectId}`;
+			const send = async (
+				method: "get" | "post" | "patch",
+				url: string,
+				data?: unknown,
+			) => {
+				const res = await request[method](url, data ? { data } : {});
+				expect(res.ok(), `${url}: ${await res.text()}`).toBeTruthy();
+				return (await res.json()).data;
+			};
+			const { items: statuses } = (await send(
+				"get",
+				`${project}/task-statuses`,
+			)) as { items: { id: string; name: string }[] };
+			const inProgress = statuses.find((s) => s.name === "In Progress")?.id;
+			const { items: members } = (await send("get", `${project}/members`)) as {
+				items: { id: string; agent_id?: string | null }[];
+			};
+			const member = members.find((m) => m.agent_id === agent.id)?.id;
+			const automation = `${project}/automations/${
+				(await send("post", `${project}/automations`, { name: agent.name })).id
+			}`;
+			const node = async (kind: string, type: string, config: unknown) =>
+				(
+					await send("post", `${automation}/nodes`, {
+						kind,
+						type,
+						config,
+						pos_x: 0,
+						pos_y: 0,
+					})
+				).id as string;
+			const trigger = await node("trigger", "status_changed", {
+				status_id: inProgress,
+			});
+			const start = await node("action", "trigger_ai_agent", {
+				member_id: member,
+				message: "Ask me first",
+			});
+			await send("post", `${automation}/edges`, {
+				source_node_id: trigger,
+				target_node_id: start,
+			});
+			const active = await request.post(`${automation}/activate`);
+			expect(active.ok(), await active.text()).toBeTruthy();
+			const task = await send("post", `${project}/tasks`, {
+				title: agent.name,
+			});
+			await send("patch", `${project}/tasks/${task.id}`, {
+				status_id: inProgress,
+			});
+
+			const runs = async () =>
+				(await send("get", `${automation}/runs`)).items as {
+					id: string;
+					status: string;
+				}[];
+			await expect
+				.poll(async () => (await runs()).length, { timeout: 30_000 })
+				.toBe(1);
+			const [run] = await runs();
+			const startedConversation = async () =>
+				JSON.stringify(
+					await send("get", `${automation}/runs/${run.id}/steps`),
+				).match(/"conversation_id":"([^"]+)"/)?.[1];
+			await expect.poll(startedConversation, { timeout: 30_000 }).toBeTruthy();
+			const automatic = `${project}/conversations/${await startedConversation()}`;
+			const { requestId } = await waitForEvent(automatic, "permission_request");
+			await expect.poll(() => unread(automatic), { timeout: 30_000 }).toBe(1);
+			const allowed = await request.post(
+				`${automatic}/permission-requests/${requestId}/answer`,
+				{ data: { option_id: "yes" } },
+			);
+			expect(allowed.status(), await allowed.text()).toBe(202);
+			await expect.poll(() => unread(automatic), { timeout: 30_000 }).toBe(0);
+			await expect
+				.poll(async () => (await runs())[0].status, { timeout: 30_000 })
+				.toBe("completed");
 		} finally {
 			await withKey.dispose();
 			await person.dispose();

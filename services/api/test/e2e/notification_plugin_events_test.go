@@ -188,3 +188,62 @@ func TestE2EPermissionRequestNotification_LastsAsLongAsTheRequest(t *testing.T) 
 		}
 	}
 }
+
+// An agent that an automation started has no person behind its conversation. Its
+// request goes to whoever made the automation, and is off their unread list
+// once it is closed, also when the run ended first.
+//
+// Not parallel, like the test above.
+func TestE2EPermissionRequestNotification_OfAnAutomationGoesToWhoMadeIt(t *testing.T) {
+	env := newE2EEnv(t)
+	startAutomationConsumer(t, env)
+	_, _, projID, automationID, _, _, conversationID := setupTriggerAIAgentPauseFixture(t, env, "automation-asks")
+	automation, err := env.automationRepo.FindAutomationByID(env.ctx, uuid.MustParse(automationID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	maker, err := env.projectRepo.FindMemberByID(env.ctx, *automation.CreatedBy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	svc := newPluginPublishingNotifier(env, log)
+	consumer := worker.NewQuestionNotificationConsumer(env.redisClient, env.agentRepo, env.projectRepo, svc, log).
+		WithAutomations(env.automationRepo, env.authz)
+	consumer.Start(env.ctx)
+	t.Cleanup(consumer.Stop)
+	send := func(eventType, payload string) {
+		t.Helper()
+		if err := env.redisClient.XAdd(env.ctx, &redis.XAddArgs{Stream: events.StreamAgentEvents, Values: map[string]any{
+			"event_type": eventType, "conversation_id": conversationID, "payload": payload,
+		}}).Err(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unread := func() int64 {
+		t.Helper()
+		n, err := svc.UnreadCount(env.ctx, maker.AccountID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	send("permission_request", `{"requestId":"r1","toolCall":{"title":"Remove the old build"}}`)
+	assertPluginNotification(t, env, maker.AccountID, events.TopicNotificationQuestion, map[string]string{
+		"recipient_name": maker.FullName,
+		"message":        "Remove the old build",
+		"link_url":       notifyPublicURL + "/projects/" + projID + "/conversations/" + conversationID,
+	})
+	if n := unread(); n != 1 {
+		t.Fatalf("%d unread notifications, want 1", n)
+	}
+
+	publishAgentConversationStatusViaRedis(t, env, conversationID, "stopped")
+	waitFor(t, 20*time.Second, "the run to end", func() bool {
+		wait, err := env.automationRepo.FindPendingAgentWait(env.ctx, uuid.MustParse(conversationID))
+		return err == nil && wait == nil
+	})
+	send("permission_resolved", `{"requestId":"r1","outcome":"cancelled"}`)
+	waitFor(t, 20*time.Second, "the closed request's notification to be read", func() bool { return unread() == 0 })
+}

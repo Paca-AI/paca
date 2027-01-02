@@ -27,6 +27,14 @@ Feature: Running an agent on this computer
     When the coding CLI asks again and the turn is stopped
     Then the request is cancelled
 
+  Scenario: An agent that an automation started asks for permission
+    Given an ACP agent with auto-approve off and its bridge
+    And an automation that starts the agent when a task's status changes
+    When the task's status changes and the coding CLI asks for permission
+    Then the person who made the automation gets a notification
+    When they answer the request
+    Then the notification is marked read, and the automation's run is completed
+
   Scenario: A permission request is answered on the conversation's page
     Given an ACP agent and its bridge
     When the user turns "Auto-approve permission requests" off in the agent's settings

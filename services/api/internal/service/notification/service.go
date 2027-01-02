@@ -643,6 +643,11 @@ func (s *Svc) MarkAsRead(ctx context.Context, id, userID uuid.UUID) error {
 	return s.repo.MarkAsRead(ctx, id, userID)
 }
 
+// MarkClosed marks a notification read, whoever received it.
+func (s *Svc) MarkClosed(ctx context.Context, id uuid.UUID) error {
+	return s.repo.MarkClosed(ctx, id)
+}
+
 // MarkAllAsRead marks all notifications for the user as read.
 func (s *Svc) MarkAllAsRead(ctx context.Context, userID uuid.UUID) error {
 	return s.repo.MarkAllAsRead(ctx, userID)
