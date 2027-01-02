@@ -94,6 +94,26 @@ get_env_var() {
     { grep "^${2}=" "$1" 2>/dev/null || true; } | head -1 | cut -d= -f2-
 }
 
+# Quote a value for .env when Compose would change it. The same as in install.sh.
+dotenv_literal() {
+    case "$1" in
+        *'$'*|*'#'*|*"'"*|*'"'*|*\\*|[[:space:]]*|*[[:space:]])
+            printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"$]/\\&/g')" ;;
+        *) printf '%s' "$1" ;;
+    esac
+}
+
+# Read a storage key from .env, with or without the quotes of dotenv_literal.
+get_storage_key() {
+    local value
+    value="$(get_env_var .env "$1")"
+    if [[ "$value" == \"*\" ]]; then
+        value="${value:1:${#value}-2}"
+        value="$(printf '%s' "$value" | sed 's/\\\(["\\$]\)/\1/g')"
+    fi
+    printf '%s' "$value"
+}
+
 # set_env_var FILE VAR VALUE — replace or append. Values are passed through
 # ENVIRON so backslashes / special characters in secrets survive awk.
 set_env_var() {
@@ -171,8 +191,8 @@ SRC_PROVIDER="$(get_env_var .env STORAGE_PROVIDER)"; SRC_PROVIDER="${SRC_PROVIDE
 SRC_ENDPOINT="$(get_env_var .env STORAGE_ENDPOINT)"
 SRC_BUCKET="$(get_env_var .env STORAGE_BUCKET)";     SRC_BUCKET="${SRC_BUCKET:-paca}"
 SRC_REGION="$(get_env_var .env STORAGE_REGION)";     SRC_REGION="${SRC_REGION:-us-east-1}"
-SRC_AK="$(get_env_var .env STORAGE_ACCESS_KEY_ID)"
-SRC_SK="$(get_env_var .env STORAGE_SECRET_ACCESS_KEY)"
+SRC_AK="$(get_storage_key STORAGE_ACCESS_KEY_ID)"
+SRC_SK="$(get_storage_key STORAGE_SECRET_ACCESS_KEY)"
 SRC_SSL="$(get_env_var .env STORAGE_USE_SSL)"
 
 if [[ "$SRC_PROVIDER" == "$TARGET" ]]; then
@@ -339,8 +359,8 @@ if [[ "$TARGET" == "rustfs" ]]; then
     info "Backed up .env → $BACKUP_ENV"
     if [[ "$DRY_RUN" == "no" ]]; then
         ENV_SWITCHED="yes"
-        set_env_var .env STORAGE_ACCESS_KEY_ID "$DEST_AK"
-        set_env_var .env STORAGE_SECRET_ACCESS_KEY "$DEST_SK"
+        set_env_var .env STORAGE_ACCESS_KEY_ID "$(dotenv_literal "$DEST_AK")"
+        set_env_var .env STORAGE_SECRET_ACCESS_KEY "$(dotenv_literal "$DEST_SK")"
         info "Starting the bundled RustFS container..."
         $COMPOSE_CMD --env-file .env up -d --no-deps rustfs >/dev/null
         for _ in $(seq 1 30); do
@@ -448,8 +468,8 @@ ENV_SWITCHED="yes"
 set_env_var .env STORAGE_PROVIDER   "$TARGET"
 set_env_var .env STORAGE_BUCKET     "$DEST_BUCKET"
 set_env_var .env STORAGE_REGION     "$DEST_REGION"
-set_env_var .env STORAGE_ACCESS_KEY_ID     "$DEST_AK"
-set_env_var .env STORAGE_SECRET_ACCESS_KEY "$DEST_SK"
+set_env_var .env STORAGE_ACCESS_KEY_ID     "$(dotenv_literal "$DEST_AK")"
+set_env_var .env STORAGE_SECRET_ACCESS_KEY "$(dotenv_literal "$DEST_SK")"
 set_env_var .env STORAGE_USE_SSL    "$DEST_SSL"
 if [[ "$TARGET" == "s3" ]]; then
     # docker-compose.prod.yml declares these as ${VAR:-rustfs-default}, and
