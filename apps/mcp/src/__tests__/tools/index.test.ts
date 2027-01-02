@@ -549,8 +549,6 @@ describe("handleToolCall – error handling", () => {
 	});
 
 	it("returns isError response when a domain handler throws synchronously", async () => {
-		// The try-catch in handleToolCall catches synchronous throws but not async rejections
-		// (because handlers are called with `return`, not `return await`).
 		vi.mocked(handleProjectTool).mockImplementationOnce(() => {
 			throw new Error("Sync error from handler");
 		});
@@ -562,13 +560,16 @@ describe("handleToolCall – error handling", () => {
 		expect(result.content[0].text).toContain("Sync error from handler");
 	});
 
-	it("propagates rejection when a domain handler rejects asynchronously", async () => {
+	it("returns isError response when a domain handler rejects asynchronously", async () => {
 		vi.mocked(handleProjectTool).mockRejectedValueOnce(
 			new Error("Async API down"),
 		);
-		await expect(
-			handleToolCall(makeRequest("list_projects"), stubClients),
-		).rejects.toThrow("Async API down");
+		const result = await handleToolCall(
+			makeRequest("list_projects"),
+			stubClients,
+		);
+		expect(result.isError).toBe(true);
+		expect(result.content[0].text).toContain("Async API down");
 	});
 });
 
