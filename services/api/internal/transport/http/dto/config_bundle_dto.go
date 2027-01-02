@@ -24,3 +24,11 @@ type ConfigBundleImportRequest struct {
 	// DefaultEnvironmentID is required for provider_cli agents.
 	DefaultEnvironmentID *uuid.UUID `json:"default_environment_id"`
 }
+
+// N8nImportRequest is the body of the n8n workflow preview and apply endpoints.
+type N8nImportRequest struct {
+	// Workflow is the raw JSON text of the exported n8n workflow.
+	Workflow string `json:"workflow"`
+	// Name replaces the name of the workflow when it is not empty.
+	Name string `json:"name"`
+}

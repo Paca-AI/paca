@@ -11,10 +11,12 @@ import {
 	GitBranch,
 	Plus,
 	Trash2,
+	Upload,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AutomationDependencyMap } from "@/components/projects/automation/automation-dependency-map";
+import { ImportN8nDialog } from "@/components/projects/automation/import-n8n-dialog";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import { NoPermissionState } from "@/components/shared/no-permission-state";
 import { Badge } from "@/components/ui/badge";
@@ -95,6 +97,7 @@ function AutomationListPage() {
 		!isPermissionsLoading && (!canRead || (isError && isForbiddenError(error)));
 
 	const [createOpen, setCreateOpen] = useState(false);
+	const [importOpen, setImportOpen] = useState(false);
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
 	const [deleteTarget, setDeleteTarget] = useState<Automation | null>(null);
@@ -160,6 +163,17 @@ function AutomationListPage() {
 							>
 								<GitBranch className="size-3.5" />
 								{t("automation.dependencyMap.title")}
+							</Button>
+						)}
+						{canManage && (
+							<Button
+								variant="outline"
+								size="sm"
+								className="gap-1.5"
+								onClick={() => setImportOpen(true)}
+							>
+								<Upload className="size-3.5" />
+								{t("automation.importN8n.button")}
 							</Button>
 						)}
 						{canManage ? (
@@ -286,6 +300,12 @@ function AutomationListPage() {
 					</>
 				)}
 			</div>
+
+			<ImportN8nDialog
+				projectId={projectId}
+				open={importOpen}
+				onOpenChange={setImportOpen}
+			/>
 
 			<Dialog open={createOpen} onOpenChange={setCreateOpen}>
 				<DialogContent>

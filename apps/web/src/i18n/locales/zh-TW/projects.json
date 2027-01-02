@@ -2939,6 +2939,23 @@
 			"cancel": "取消",
 			"create": "建立"
 		},
+		"importN8n": {
+			"button": "從 n8n 匯入",
+			"title": "匯入 n8n 工作流程",
+			"description": "將一個從 n8n 匯出的工作流程轉換為自動化。檔案中的任何內容都不會被執行，憑證也不會被匯入。",
+			"fileLabel": "n8n 工作流程檔案",
+			"fileHint": "從 n8n 匯出的 JSON 檔案，最大 1 MB。",
+			"nameLabel": "自動化名稱",
+			"nameConflict": "名為「{{name}}」的自動化已存在。請輸入其他名稱。",
+			"ready": "可以匯入。自動化建立後為停用狀態。",
+			"blocked": "請先在 n8n 中修改下列不支援的部分，才能匯入此工作流程。",
+			"stepsTitle": "步驟",
+			"notSupported": "不支援",
+			"unsupportedTitle": "Paca 不支援",
+			"warningsTitle": "啟用前請檢查",
+			"secretsHint": "這些值未被匯入。請在啟用自動化之前填寫。",
+			"importedTitle": "工作流程已匯入"
+		},
 		"deleteDialog": {
 			"title": "刪除自動化",
 			"body": "您確定要刪除「{{name}}」嗎？此操作無法復原。",

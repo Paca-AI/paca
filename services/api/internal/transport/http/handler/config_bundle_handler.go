@@ -136,6 +136,58 @@ func (h *ConfigBundleHandler) ApplyBundle(w http.ResponseWriter, r *http.Request
 	presenter.OK(w, r, res)
 }
 
+// PreviewN8nWorkflow handles POST /projects/:projectId/config-bundles/n8n/preview.
+// It reports what the workflow would become; it never writes.
+func (h *ConfigBundleHandler) PreviewN8nWorkflow(w http.ResponseWriter, r *http.Request) {
+	projectID, in, ok := decodeN8nImport(w, r)
+	if !ok {
+		return
+	}
+	p, err := h.svc.PreviewN8n(r.Context(), projectID, in)
+	if err != nil {
+		presenter.Error(w, r, bundleError(err))
+		return
+	}
+	presenter.OK(w, r, p)
+}
+
+// ApplyN8nWorkflow handles POST /projects/:projectId/config-bundles/n8n/apply.
+// It re-runs the preview and creates one inactive Automation.
+func (h *ConfigBundleHandler) ApplyN8nWorkflow(w http.ResponseWriter, r *http.Request) {
+	projectID, in, ok := decodeN8nImport(w, r)
+	if !ok {
+		return
+	}
+	res, err := h.svc.ApplyN8n(r.Context(), projectID, in)
+	if err != nil {
+		presenter.Error(w, r, bundleError(err))
+		return
+	}
+	presenter.OK(w, r, res)
+}
+
+func decodeN8nImport(w http.ResponseWriter, r *http.Request) (projectID uuid.UUID, in configbundlesvc.N8nImport, ok bool) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return projectID, in, false
+	}
+	var req dto.N8nImportRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return projectID, in, false
+	}
+	if req.Workflow == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "workflow is required"))
+		return projectID, in, false
+	}
+	in = configbundlesvc.N8nImport{Workflow: []byte(req.Workflow), Name: req.Name}
+	if actorID, _ := middleware.ActorIDFromContext(r.Context()); actorID != uuid.Nil {
+		in.ActorID = &actorID
+	}
+	return projectID, in, true
+}
+
 func bundleContainsAutomation(raw string) bool {
 	var doc struct {
 		Resources []struct {

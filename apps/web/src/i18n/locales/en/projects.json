@@ -2939,6 +2939,23 @@
 			"cancel": "Cancel",
 			"create": "Create"
 		},
+		"importN8n": {
+			"button": "Import from n8n",
+			"title": "Import an n8n workflow",
+			"description": "Turn one exported n8n workflow into an automation. Nothing in the file is run, and credentials are not imported.",
+			"fileLabel": "n8n workflow file",
+			"fileHint": "JSON file exported from n8n, up to 1 MB.",
+			"nameLabel": "Automation name",
+			"nameConflict": "An automation named “{{name}}” already exists. Enter another name.",
+			"ready": "Ready to import. The automation is created inactive.",
+			"blocked": "This workflow cannot be imported until the unsupported parts below are changed in n8n.",
+			"stepsTitle": "Steps",
+			"notSupported": "Not supported",
+			"unsupportedTitle": "Not supported in Paca",
+			"warningsTitle": "Check before activation",
+			"secretsHint": "These values were left out. Enter them in the automation before you activate it.",
+			"importedTitle": "Workflow imported"
+		},
 		"deleteDialog": {
 			"title": "Delete automation",
 			"body": "Are you sure you want to delete \"{{name}}\"? This cannot be undone.",

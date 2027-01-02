@@ -2937,6 +2937,23 @@
 			"cancel": "취소",
 			"create": "만들기"
 		},
+		"importN8n": {
+			"button": "n8n에서 가져오기",
+			"title": "n8n 워크플로 가져오기",
+			"description": "내보낸 n8n 워크플로 하나를 자동화로 변환합니다. 파일의 내용은 실행되지 않으며 자격 증명은 가져오지 않습니다.",
+			"fileLabel": "n8n 워크플로 파일",
+			"fileHint": "n8n에서 내보낸 JSON 파일, 최대 1MB.",
+			"nameLabel": "자동화 이름",
+			"nameConflict": "“{{name}}” 자동화가 이미 있습니다. 다른 이름을 입력하세요.",
+			"ready": "가져올 준비가 되었습니다. 자동화는 비활성 상태로 생성됩니다.",
+			"blocked": "아래의 지원되지 않는 부분을 n8n에서 변경해야 이 워크플로를 가져올 수 있습니다.",
+			"stepsTitle": "단계",
+			"notSupported": "지원되지 않음",
+			"unsupportedTitle": "Paca에서 지원되지 않음",
+			"warningsTitle": "활성화 전에 확인",
+			"secretsHint": "이 값들은 제외되었습니다. 활성화하기 전에 자동화에서 입력하세요.",
+			"importedTitle": "워크플로를 가져왔습니다"
+		},
 		"deleteDialog": {
 			"title": "자동화 삭제",
 			"body": "\"{{name}}\"을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",

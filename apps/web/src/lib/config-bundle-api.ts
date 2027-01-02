@@ -209,3 +209,63 @@ export function downloadConfigBundle(
 	anchor.remove();
 	URL.revokeObjectURL(url);
 }
+
+/** A message about one n8n node, or about the whole workflow without `node`. */
+export interface N8nImportIssue {
+	node?: string;
+	type?: string;
+	message: string;
+}
+
+/** `kind` and `type` are missing when the node has no equivalent in Paca. */
+export type N8nImportNode = {
+	key: string;
+	name: string;
+	source_type: string;
+} & (
+	| { kind: "trigger"; type: "cron" | "api_trigger" }
+	| { kind: "condition"; type: "condition" }
+	| { kind: "action"; type: "call_api" | "update_task" | "wait" }
+	| { kind?: undefined; type?: undefined }
+);
+
+export interface N8nImportPreview {
+	can_apply: boolean;
+	name: string;
+	name_conflict: boolean;
+	nodes: N8nImportNode[];
+	edges: ConfigBundleAutomationEdge[] | null;
+	warnings?: N8nImportIssue[];
+	unsupported?: N8nImportIssue[];
+	secrets_required?: string[];
+	errors?: string[];
+}
+
+export interface N8nImportInput {
+	/** The exported workflow file, as text. */
+	workflow: string;
+	/** Replaces the name of the workflow when it is not empty. */
+	name?: string;
+}
+
+/** Converts an n8n workflow and reports the result. Never writes anything. */
+export async function previewN8nWorkflow(
+	projectId: string,
+	input: N8nImportInput,
+): Promise<N8nImportPreview> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<N8nImportPreview>
+	>(`${base(projectId)}/n8n/preview`, input);
+	return data.data;
+}
+
+/** Creates one inactive automation from an n8n workflow. */
+export async function applyN8nWorkflow(
+	projectId: string,
+	input: N8nImportInput,
+): Promise<ConfigBundleApplyResult> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<ConfigBundleApplyResult>
+	>(`${base(projectId)}/n8n/apply`, input);
+	return data.data;
+}

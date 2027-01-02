@@ -406,6 +406,8 @@ POST /api/v1/projects/{projectId}/avatar/complete-upload
 POST /api/v1/projects/{projectId}/avatar/initiate-upload
 POST /api/v1/projects/{projectId}/config-bundles/apply
 POST /api/v1/projects/{projectId}/config-bundles/export
+POST /api/v1/projects/{projectId}/config-bundles/n8n/apply
+POST /api/v1/projects/{projectId}/config-bundles/n8n/preview
 POST /api/v1/projects/{projectId}/config-bundles/preview
 POST /api/v1/projects/{projectId}/conversations/{conversationId}/heartbeat
 POST /api/v1/projects/{projectId}/conversations/{conversationId}/messages

@@ -2937,6 +2937,23 @@
 			"cancel": "取消",
 			"create": "创建"
 		},
+		"importN8n": {
+			"button": "从 n8n 导入",
+			"title": "导入 n8n 工作流",
+			"description": "将一个从 n8n 导出的工作流转换为自动化。文件中的任何内容都不会被执行，凭据也不会被导入。",
+			"fileLabel": "n8n 工作流文件",
+			"fileHint": "从 n8n 导出的 JSON 文件，最大 1 MB。",
+			"nameLabel": "自动化名称",
+			"nameConflict": "名为“{{name}}”的自动化已存在。请输入其他名称。",
+			"ready": "可以导入。自动化创建后处于停用状态。",
+			"blocked": "请先在 n8n 中修改下列不支持的部分，然后才能导入此工作流。",
+			"stepsTitle": "步骤",
+			"notSupported": "不支持",
+			"unsupportedTitle": "Paca 不支持",
+			"warningsTitle": "启用前请检查",
+			"secretsHint": "这些值未被导入。请在启用自动化之前填写。",
+			"importedTitle": "工作流已导入"
+		},
 		"deleteDialog": {
 			"title": "删除自动化",
 			"body": "确定要删除“{{name}}”吗？此操作无法撤销。",
