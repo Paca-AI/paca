@@ -13,6 +13,7 @@ This directory is the main documentation home for Paca.
 - [architecture/project-groups.md](architecture/project-groups.md): project groups — who sees a group's name, access for the members of a group, who may move a project, and starred and recent projects.
 - [ai-agent/pm-agent.md](ai-agent/pm-agent.md): PM / business analyst agent — drafts requirements in Refinement for human approval, read-only on code.
 - [guides/getting-started.md](guides/getting-started.md): what a new contributor should read first.
+- [guides/parallel-search-mcp.md](guides/parallel-search-mcp.md): opt-in web search and page fetching for Paca-managed LLM agents.
 - [guides/mcp-server-setup.md](guides/mcp-server-setup.md): setup guide for integrating AI agents (Claude, custom agents) with Paca via MCP server.
 - [guides/local-development.md](guides/local-development.md): local development intent and future setup direction.
 - [guides/design-system.md](guides/design-system.md): visual language, component patterns, and interaction conventions for the web UI.
