@@ -737,7 +737,8 @@ func (s *Service) findOwnedRun(ctx context.Context, automationID, runID uuid.UUI
 // resolveMember resolves an authenticated actor to their project_members.id
 // for storage in Automation.CreatedBy. Returns nil (no error) when accountID is
 // nil or the actor can't be resolved as a member of this project —
-// CreatedBy is purely informational.
+// CreatedBy gives no access; it is who is told when the automation's agent asks
+// something.
 func (s *Service) resolveMember(ctx context.Context, accountID *uuid.UUID, projectID uuid.UUID) *uuid.UUID {
 	if accountID == nil {
 		return nil

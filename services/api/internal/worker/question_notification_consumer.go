@@ -306,30 +306,30 @@ func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 }
 
 // tell notifies the person behind the conversation, if there is one. requestID
-// is "" for a question.
+// is "" for a question. A permission request that is closed by now, because the
+// event is read late or once more, is not announced.
 func (c *QuestionNotificationConsumer) tell(ctx context.Context, conv *agentdom.AgentConversation, requestID, question string) error {
+	if requestID != "" {
+		// Before looking for the person: once closed, there may be nobody to find.
+		if closed, err := c.requestClosed(ctx, conv.ID, requestID); err != nil {
+			return err
+		} else if closed {
+			return c.markClosed(ctx, conv.ID, requestID)
+		}
+	}
 	recipient, err := c.owner(ctx, conv)
 	if err != nil || recipient == uuid.Nil {
 		return err
 	}
-	if requestID != "" {
-		return c.notifyRequest(ctx, conv, recipient, requestID, question)
+	if requestID == "" {
+		return c.notify(ctx, conv, recipient, uuid.Nil, question)
 	}
-	return c.notify(ctx, conv, recipient, uuid.Nil, question)
-}
-
-// notifyRequest tells the recipient about a permission request. One that is closed
-// by now, because the event is read late or once more, is not announced.
-func (c *QuestionNotificationConsumer) notifyRequest(ctx context.Context, conv *agentdom.AgentConversation, recipient uuid.UUID, requestID, action string) error {
+	if err := c.notify(ctx, conv, recipient, notificationdom.PermissionRequestNotificationID(conv.ID, requestID), question); err != nil {
+		return err
+	}
+	// Another replica may have handled its end in between, and found no
+	// notification to mark read.
 	closed, err := c.requestClosed(ctx, conv.ID, requestID)
-	if err == nil && !closed {
-		if err := c.notify(ctx, conv, recipient, notificationdom.PermissionRequestNotificationID(conv.ID, requestID), action); err != nil {
-			return err
-		}
-		// Another replica may have handled its end in between, and found no
-		// notification to mark read.
-		closed, err = c.requestClosed(ctx, conv.ID, requestID)
-	}
 	if err != nil || !closed {
 		return err
 	}

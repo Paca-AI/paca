@@ -220,6 +220,13 @@ func TestE2EPermissionRequestNotification_OfAnAutomationGoesToWhoMadeIt(t *testi
 			t.Fatal(err)
 		}
 	}
+	runWaits := func() bool {
+		wait, err := env.automationRepo.FindPendingAgentWait(env.ctx, uuid.MustParse(conversationID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return wait != nil
+	}
 	unread := func() int64 {
 		t.Helper()
 		n, err := svc.UnreadCount(env.ctx, maker.AccountID)
@@ -229,6 +236,7 @@ func TestE2EPermissionRequestNotification_OfAnAutomationGoesToWhoMadeIt(t *testi
 		return n
 	}
 
+	waitFor(t, 20*time.Second, "the run to wait for the agent", runWaits)
 	send("permission_request", `{"requestId":"r1","toolCall":{"title":"Remove the old build"}}`)
 	assertPluginNotification(t, env, maker.AccountID, events.TopicNotificationQuestion, map[string]string{
 		"recipient_name": maker.FullName,
@@ -240,10 +248,7 @@ func TestE2EPermissionRequestNotification_OfAnAutomationGoesToWhoMadeIt(t *testi
 	}
 
 	publishAgentConversationStatusViaRedis(t, env, conversationID, "stopped")
-	waitFor(t, 20*time.Second, "the run to end", func() bool {
-		wait, err := env.automationRepo.FindPendingAgentWait(env.ctx, uuid.MustParse(conversationID))
-		return err == nil && wait == nil
-	})
+	waitFor(t, 20*time.Second, "the run to end", func() bool { return !runWaits() })
 	send("permission_resolved", `{"requestId":"r1","outcome":"cancelled"}`)
 	waitFor(t, 20*time.Second, "the closed request's notification to be read", func() bool { return unread() == 0 })
 }

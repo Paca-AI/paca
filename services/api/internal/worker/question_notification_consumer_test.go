@@ -314,6 +314,8 @@ type fakeQuestionAutomations struct {
 	member    *projectdom.ProjectMember
 	allowed   bool
 	waitErr   error
+	madeErr   error
+	memberErr error
 	authzErr  error
 	authzSeen []string
 }
@@ -323,15 +325,15 @@ func (f *fakeQuestionAutomations) FindPendingAgentWait(context.Context, uuid.UUI
 }
 
 func (f *fakeQuestionAutomations) FindAutomationByID(context.Context, uuid.UUID) (*automationdom.Automation, error) {
-	if f.made == nil {
-		return nil, automationdom.ErrNotFound
+	if f.madeErr != nil {
+		return nil, f.madeErr
 	}
 	return f.made, nil
 }
 
 func (f *fakeQuestionAutomations) FindMemberByID(context.Context, uuid.UUID) (*projectdom.ProjectMember, error) {
-	if f.member == nil {
-		return nil, projectdom.ErrMemberNotFound
+	if f.memberErr != nil {
+		return nil, f.memberErr
 	}
 	return f.member, nil
 }
@@ -352,12 +354,14 @@ func TestQuestionConsumer_AnAutomationsAgentAsksThePersonWhoMadeTheAutomation(t 
 	}{
 		"told":                         {func(*fakeQuestionAutomations) {}, 1, 0},
 		"may not read it any more":     {func(f *fakeQuestionAutomations) { f.allowed = false }, 0, 0},
-		"left the project":             {func(f *fakeQuestionAutomations) { f.made.CreatedBy = nil }, 0, 0},
-		"no such member":               {func(f *fakeQuestionAutomations) { f.member = nil }, 0, 0},
+		"nobody is known to have made": {func(f *fakeQuestionAutomations) { f.made.CreatedBy = nil }, 0, 0},
+		"no such member":               {func(f *fakeQuestionAutomations) { f.memberErr = projectdom.ErrMemberNotFound }, 0, 0},
 		"made by an agent":             {func(f *fakeQuestionAutomations) { f.member.UserID = uuid.Nil }, 0, 0},
-		"automation deleted":           {func(f *fakeQuestionAutomations) { f.made = nil }, 0, 0},
+		"automation deleted":           {func(f *fakeQuestionAutomations) { f.madeErr = automationdom.ErrNotFound }, 0, 0},
 		"not an automation's":          {func(f *fakeQuestionAutomations) { f.wait = nil }, 0, 0},
-		"the database is down":         {func(f *fakeQuestionAutomations) { f.waitErr = errors.New("db down") }, 0, 1},
+		"the wait can't be read":       {func(f *fakeQuestionAutomations) { f.waitErr = errors.New("db down") }, 0, 1},
+		"the automation can't be read": {func(f *fakeQuestionAutomations) { f.madeErr = errors.New("db down") }, 0, 1},
+		"the member can't be read":     {func(f *fakeQuestionAutomations) { f.memberErr = errors.New("db down") }, 0, 1},
 		"the permission can't be read": {func(f *fakeQuestionAutomations) { f.authzErr = errors.New("db down") }, 0, 1},
 	} {
 		for eventType, payload := range map[string]string{
@@ -403,13 +407,39 @@ func TestQuestionConsumer_AnAutomationsAgentAsksThePersonWhoMadeTheAutomation(t 
 
 // A conversation that a person started stays theirs, also inside an automation.
 func TestQuestionConsumer_WhoStartedTheConversationComesFirst(t *testing.T) {
+	starter, member := uuid.New(), uuid.New()
+	for name, start := range map[string]func(conv *agentdom.AgentConversation){
+		"an account": func(conv *agentdom.AgentConversation) { conv.ActorAccountID = &starter },
+		"a member":   func(conv *agentdom.AgentConversation) { conv.ActorAccountID, conv.TriggeredByMemberID = nil, &member },
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := &failingQuestionSvc{}
+			c, _, msg := questionFx(t, svc)
+			start(c.repo.(fakeQuestionConvs).conv)
+			f := &fakeQuestionAutomations{waitErr: errors.New("must not be asked"), member: &projectdom.ProjectMember{AccountID: starter}}
+			c.memberRepo = f
+			c.WithAutomations(f, f)
+			c.handle(msg)
+			if svc.calls != 1 || svc.got.RecipientAccountID != starter {
+				t.Fatalf("notified %d times, recipient %s, want %s", svc.calls, svc.got.RecipientAccountID, starter)
+			}
+		})
+	}
+}
+
+// The event of a request can be read once more after the automation's run has
+// ended, when there is no way to its person any more.
+func TestQuestionConsumer_ARequestReadAgainAfterTheRunIsStillMarkedRead(t *testing.T) {
 	svc := &failingQuestionSvc{}
-	c, _, msg := questionFx(t, svc)
-	owner := *c.repo.(fakeQuestionConvs).conv.ActorAccountID
-	f := &fakeQuestionAutomations{waitErr: errors.New("must not be asked")}
+	c, client, msg := questionFx(t, svc)
+	convs := c.repo.(fakeQuestionConvs)
+	convs.conv.ActorAccountID, convs.request = nil, &agentdom.PermissionRequest{Resolved: true}
+	c.repo = convs
+	f := &fakeQuestionAutomations{}
 	c.WithAutomations(f, f)
-	c.handle(msg)
-	if svc.calls != 1 || svc.got.RecipientAccountID != owner {
-		t.Fatalf("notified %d times, recipient %s, want the owner %s", svc.calls, svc.got.RecipientAccountID, owner)
+	c.handle(permissionEvent(msg, "permission_request", `{"requestId":"r1"}`))
+	want := []uuid.UUID{notificationdom.PermissionRequestNotificationID(convs.conv.ID, "r1")}
+	if svc.calls != 0 || !slices.Equal(svc.read, want) || pendingQuestions(t, client) != 0 {
+		t.Fatalf("calls=%d read=%v pending=%d, want only %v marked read", svc.calls, svc.read, pendingQuestions(t, client), want)
 	}
 }
