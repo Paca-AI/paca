@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -1262,23 +1263,18 @@ func (c *AutomationConsumer) handleAgentConversationStatus(msg redis.XMessage) {
 // anyway.
 func (c *AutomationConsumer) resumeWalk(ctx context.Context, wait *automationdom.PendingAgentWait, status string) error {
 	automation, err := c.repo.FindAutomationByID(ctx, wait.AutomationID)
-	if err != nil {
+	stepErr := goneReason(err)
+	if err != nil && stepErr == "" {
 		return fmt.Errorf("find automation: %w", err)
 	}
 
-	if status != "finished" {
-		stepErr := fmt.Sprintf("agent conversation %s", status)
-		if err := c.repo.CreateRunStep(ctx, &automationdom.RunStep{
-			ID:         uuid.New(),
-			RunID:      wait.RunID,
-			NodeID:     wait.NodeID,
-			Status:     automationdom.RunStepFailed,
-			Error:      stepErr,
-			ExecutedAt: time.Now(),
-		}); err != nil {
-			return fmt.Errorf("record failed run step: %w", err)
+	if stepErr == "" && status != "finished" {
+		stepErr = fmt.Sprintf("agent conversation %s", status)
+	}
+	if stepErr != "" {
+		if err := c.failPausedStep(ctx, wait.RunID, wait.NodeID, automation, stepErr); err != nil {
+			return err
 		}
-		c.logFailedStep(wait.RunID, wait.NodeID, automation.Name, stepErr)
 	}
 
 	// Resolve this wait now, atomically with learning how many siblings
@@ -1298,7 +1294,7 @@ func (c *AutomationConsumer) resumeWalk(ctx context.Context, wait *automationdom
 	// Everything from here on happens after wait's row (and every
 	// sibling's) is already gone — see the doc comment above for why every
 	// failure past this point is recorded and swallowed, not returned.
-	if status != "finished" {
+	if stepErr != "" {
 		return nil
 	}
 	// Not an error if the automation was archived/reverted-to-draft while
@@ -1320,38 +1316,80 @@ func (c *AutomationConsumer) resumeWalk(ctx context.Context, wait *automationdom
 	}
 
 	if err := c.resumeWalkFrom(ctx, automation, wait.RunID, wait.ProjectID, wait.NodeID, wait.Context); err != nil {
-		c.log.Error("automation consumer: resume walk from", "run_id", wait.RunID, "node_id", wait.NodeID, "err", err)
-		if stepErr := c.repo.CreateRunStep(ctx, &automationdom.RunStep{
-			ID:         uuid.New(),
-			RunID:      wait.RunID,
-			NodeID:     wait.NodeID,
-			Status:     automationdom.RunStepFailed,
-			Error:      fmt.Sprintf("resume failed: %v", err),
-			ExecutedAt: time.Now(),
-		}); stepErr != nil {
-			c.log.Error("automation consumer: record resume failure", "run_id", wait.RunID, "err", stepErr)
+		reason := goneReason(err)
+		if reason == "" {
+			reason = fmt.Sprintf("resume failed: %v", err)
+		}
+		if err := c.failPausedStep(ctx, wait.RunID, wait.NodeID, automation, reason); err != nil {
+			c.log.Error("automation consumer: record resume failure", "run_id", wait.RunID, "err", err)
 		}
 	}
+	return nil
+}
+
+// goneReason says what was deleted under a paused walk when err, from resuming
+// it, comes from that: no retry can fix it, so the run has to end. It is "" for
+// every other error.
+func goneReason(err error) string {
+	var what string
+	switch {
+	case errors.Is(err, automationdom.ErrNotFound):
+		what = "automation"
+	case errors.Is(err, taskdom.ErrTaskNotFound):
+		what = "task"
+	case errors.Is(err, sprintdom.ErrSprintNotFound):
+		what = "sprint"
+	default:
+		return ""
+	}
+	return "the " + what + " was deleted while this run was paused"
+}
+
+// failPausedStep records why a walk does not continue past the node it paused
+// at. automation is nil if it was deleted.
+func (c *AutomationConsumer) failPausedStep(ctx context.Context, runID, nodeID uuid.UUID, automation *automationdom.Automation, reason string) error {
+	if err := c.repo.CreateRunStep(ctx, &automationdom.RunStep{
+		ID:         uuid.New(),
+		RunID:      runID,
+		NodeID:     nodeID,
+		Status:     automationdom.RunStepFailed,
+		Error:      reason,
+		ExecutedAt: time.Now(),
+	}); err != nil {
+		return fmt.Errorf("record failed run step: %w", err)
+	}
+	name := ""
+	if automation != nil {
+		name = automation.Name
+	}
+	c.logFailedStep(runID, nodeID, name, reason)
 	return nil
 }
 
 // resumeAfterDelay continues a graph walk that paused at delay.NodeID once
 // delay.ResumeAt has passed — the wait-node counterpart to resumeWalk. A
 // delay has no failure outcome to report (unlike a conversation that can
-// come back failed/stopped), so it always continues to the paused node's
-// outgoing edges once the automation is confirmed still active. Does NOT
+// come back failed/stopped), so it continues to the paused node's outgoing
+// edges once the automation is confirmed still active. If the automation, task
+// or sprint is gone, it records that as a failed step instead. An error means
+// that nothing was walked yet and the caller should try again. Does NOT
 // call finalizeRunIfDone itself — see resumeWalk's identical note.
 func (c *AutomationConsumer) resumeAfterDelay(ctx context.Context, delay *automationdom.PendingDelay) error {
 	automation, err := c.repo.FindAutomationByID(ctx, delay.AutomationID)
-	if err != nil {
-		return fmt.Errorf("find automation: %w", err)
-	}
-	// Not an error if the automation was archived/reverted-to-draft while
-	// this delay was outstanding — see resumeWalk's identical check.
-	if automation.Status != automationdom.StatusActive {
+	switch {
+	case err != nil:
+		err = fmt.Errorf("find automation: %w", err)
+	case automation.Status != automationdom.StatusActive:
+		// Not an error if the automation was archived/reverted-to-draft while
+		// this delay was outstanding — see resumeWalk's identical check.
 		return nil
+	default:
+		err = c.resumeWalkFrom(ctx, automation, delay.RunID, delay.ProjectID, delay.NodeID, delay.Context)
 	}
-	return c.resumeWalkFrom(ctx, automation, delay.RunID, delay.ProjectID, delay.NodeID, delay.Context)
+	if reason := goneReason(err); reason != "" {
+		return c.failPausedStep(ctx, delay.RunID, delay.NodeID, automation, reason)
+	}
+	return err
 }
 
 // resumeWalkFrom is the shared "reload everything fresh and pick up where a
@@ -1986,9 +2024,8 @@ func (w *walker) walkPluginCondition(ctx context.Context, node *automationdom.No
 }
 
 // walkWait handles a wait action node: unlike every other action, there's
-// nothing to "apply" now — it records its own run step, schedules a
-// PendingDelay for WaitMinutes from now, and returns without walking
-// outgoing edges. WaitScheduler resumes the walk (via resumeAfterDelay)
+// nothing to "apply" now — it schedules a PendingDelay for WaitMinutes from
+// now, records its own run step, and returns without walking outgoing edges. WaitScheduler resumes the walk (via resumeAfterDelay)
 // once that delay's ResumeAt passes.
 func (w *walker) walkWait(ctx context.Context, node *automationdom.Node) {
 	var cfg automationdom.ActionConfig
@@ -2002,9 +2039,6 @@ func (w *walker) walkWait(ctx context.Context, node *automationdom.Node) {
 	}
 
 	resumeAt := time.Now().Add(time.Duration(*cfg.WaitMinutes) * time.Minute)
-	output, _ := json.Marshal(map[string]any{"resume_at": resumeAt})
-	w.recordStep(ctx, node.ID, automationdom.RunStepCompleted, nil, output, "")
-
 	if err := w.consumer.repo.CreatePendingDelay(ctx, &automationdom.PendingDelay{
 		ID:           uuid.New(),
 		RunID:        w.runID,
@@ -2015,8 +2049,12 @@ func (w *walker) walkWait(ctx context.Context, node *automationdom.Node) {
 		ResumeAt:     resumeAt,
 		CreatedAt:    time.Now(),
 	}); err != nil {
-		w.consumer.log.Error("automation consumer: create pending delay", "node_id", node.ID, "err", err)
+		// Nothing would resume the walk, so the run must not end as completed.
+		w.recordStep(ctx, node.ID, automationdom.RunStepFailed, nil, nil, fmt.Sprintf("wait: store the pause: %v", err))
+		return
 	}
+	output, _ := json.Marshal(map[string]any{"resume_at": resumeAt})
+	w.recordStep(ctx, node.ID, automationdom.RunStepCompleted, nil, output, "")
 }
 
 func (w *walker) walkAction(ctx context.Context, node *automationdom.Node) {
@@ -2069,7 +2107,7 @@ func (w *walker) walkAction(ctx context.Context, node *automationdom.Node) {
 					Context:        walkCtx,
 					CreatedAt:      time.Now(),
 				}); err != nil {
-					w.consumer.log.Error("automation consumer: create pending agent wait", "node_id", node.ID, "conversation_id", convID, "err", err)
+					w.recordStep(ctx, node.ID, automationdom.RunStepFailed, nil, nil, fmt.Sprintf("store the pause for agent conversation %s: %v", convID, err))
 				}
 			}
 			return

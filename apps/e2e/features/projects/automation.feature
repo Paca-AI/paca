@@ -202,6 +202,25 @@ Feature: Workflow automation
       Then it has no run after the scheduler's next check
 
   @authenticated
+  Rule: A paused run ends when what it needs is deleted
+
+    Background:
+      Given an active automation waits one minute when a task's status changes to "In Progress"
+
+    Scenario: The task is deleted while the run waits
+      Given a run of the automation is waiting
+      When the user deletes the run's task
+      And the minute is over
+      Then the run should be "Failed"
+      And its steps should say "the task was deleted while this run was paused"
+
+    Scenario: The step is removed while the run waits at it
+      Given a run of the automation is waiting
+      When the user removes the wait step from the automation
+      Then the run should be "Failed"
+      And its steps should say "the step this run was paused at was removed from the automation"
+
+  @authenticated
   Rule: Building the automation graph — palette, nodes, and run history
 
     Background:

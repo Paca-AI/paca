@@ -1048,6 +1048,87 @@ test.describe("Automation nodes — fields, subtasks, links, comments and notifi
 			}
 		});
 
+		test("a run ends with the reason when what it is paused at is deleted", async ({
+			page,
+			request,
+		}) => {
+			test.setTimeout(240_000);
+			const inProgress = await statusId(request, projectId, "In Progress");
+			const trigger = await addNode(request, projectId, automationId, {
+				kind: "trigger",
+				type: "status_changed",
+				config: { status_id: inProgress },
+			});
+			const wait = await addNode(request, projectId, automationId, {
+				kind: "action",
+				type: "wait",
+				config: { wait_minutes: 1 },
+			});
+			await addEdge(request, projectId, automationId, trigger, wait);
+			await activate(request, projectId, automationId);
+
+			const runs = async () =>
+				(
+					await api(
+						request,
+						"get",
+						`/projects/${projectId}/automations/${automationId}/runs`,
+					)
+				).items as Array<{ id: string; status: string }>;
+			const startRun = async (title: string) => {
+				const before = (await runs()).map((run) => run.id);
+				const task = await createTask(request, projectId, { title });
+				await setStatus(request, projectId, task, "In Progress");
+				await expect
+					.poll(async () => (await runs()).length)
+					.toBe(before.length + 1);
+				const run = (await runs()).find((r) => !before.includes(r.id));
+				return { task, run: (run as { id: string }).id };
+			};
+			const statusOf = async (id: string) =>
+				(await runs()).find((run) => run.id === id)?.status;
+			const openLatestRun = async () => {
+				await openBuilder(page, projectId, automationId, automationName);
+				await page.getByRole("tab", { name: "Run history" }).click();
+				await page
+					.getByRole("button", { name: /^Failed/ })
+					.first()
+					.click();
+			};
+
+			await signIn(page);
+
+			// Its task, which the scheduler misses when the minute is over.
+			const first = await startRun("Deleted while its run waits");
+			expect(await statusOf(first.run)).toBe("running");
+			const deleted = await request.delete(
+				`${API_URL}/projects/${projectId}/tasks/${first.task}`,
+			);
+			expect(deleted.ok()).toBeTruthy();
+			await expect
+				.poll(() => statusOf(first.run), { timeout: 120_000 })
+				.toBe("failed");
+			await openLatestRun();
+			await expect(
+				page.getByText("the task was deleted while this run was paused"),
+			).toBeVisible();
+
+			// The step itself.
+			const second = await startRun("Waits at a step that is removed");
+			expect(await statusOf(second.run)).toBe("running");
+			const removed = await request.delete(
+				`${API_URL}/projects/${projectId}/automations/${automationId}/nodes/${wait}`,
+			);
+			expect(removed.ok()).toBeTruthy();
+			expect(await statusOf(second.run)).toBe("failed");
+			await openLatestRun();
+			await expect(
+				page.getByText(
+					"the step this run was paused at was removed from the automation",
+				),
+			).toBeVisible();
+		});
+
 		test("adding a tag keeps the existing ones", async ({ request }) => {
 			const inProgress = await statusId(request, projectId, "In Progress");
 			const trigger = await addNode(request, projectId, automationId, {

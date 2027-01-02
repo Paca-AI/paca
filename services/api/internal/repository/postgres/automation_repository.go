@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
@@ -610,10 +611,88 @@ func (r *AutomationRepository) UpdateNode(ctx context.Context, n *automationdom.
 	return err
 }
 
-// DeleteNode implements automationdom.Repository.DeleteNode.
+// DeleteNode implements automationdom.Repository.DeleteNode. The pauses at the
+// node are deleted with it (ON DELETE CASCADE), and with them what would have
+// resumed those runs. Each of them gets a failed step that says so, and ends
+// here unless another branch of it is still paused.
 func (r *AutomationRepository) DeleteNode(ctx context.Context, id uuid.UUID) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM automation_nodes WHERE id = $1`, id.String())
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		// One deletion at a time per automation: two of them reach the same runs.
+		// The node's own lock keeps a walk from pausing at it from here on.
+		for _, lock := range []string{
+			`SELECT 1 FROM automations WHERE id = (SELECT automation_id FROM automation_nodes WHERE id = $1) FOR NO KEY UPDATE`,
+			`SELECT 1 FROM automation_nodes WHERE id = $1 FOR UPDATE`,
+		} {
+			if _, err := tx.ExecContext(ctx, lock, id.String()); err != nil {
+				return err
+			}
+		}
+		var runIDs []string
+		if err := tx.SelectContext(ctx, &runIDs, `
+			SELECT run_id FROM automation_pending_delays WHERE node_id = $1
+			UNION
+			SELECT run_id FROM automation_pending_agent_waits WHERE node_id = $1`, id.String()); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM automation_nodes WHERE id = $1`, id.String()); err != nil {
+			return err
+		}
+		return failRuns(ctx, tx, runIDs, "the step this run was paused at was removed from the automation")
+	})
+}
+
+// waitsForNothing is true for an automation_runs r that no pause will resume.
+const waitsForNothing = `NOT EXISTS (SELECT 1 FROM automation_pending_delays d WHERE d.run_id = r.id)
+	AND NOT EXISTS (SELECT 1 FROM automation_pending_agent_waits w WHERE w.run_id = r.id)`
+
+// failRuns adds a failed step with the reason to the given runs, and ends those
+// that wait for nothing. The step is at the run's trigger, the one node that a
+// run is sure to still have. The caller holds the lock of their automations.
+func failRuns(ctx context.Context, tx *sqlx.Tx, runIDs []string, reason string) error {
+	if len(runIDs) == 0 {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO automation_run_steps (run_id, node_id, status, error)
+		SELECT id, trigger_node_id, 'failed', $2 FROM automation_runs
+		WHERE id = ANY($1::uuid[]) AND status = 'running'`, runIDs, reason); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `
+		UPDATE automation_runs r SET status = 'failed', finished_at = NOW()
+		WHERE r.id = ANY($1::uuid[]) AND r.status = 'running' AND `+waitsForNothing, runIDs)
 	return err
+}
+
+// ListUnattendedRuns returns the runs that are marked running and wait for
+// nothing: a walk is under way, or nothing will ever go on with them.
+func (r *AutomationRepository) ListUnattendedRuns(ctx context.Context) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	err := r.db.SelectContext(ctx, &ids, `SELECT r.id FROM automation_runs r WHERE r.status = 'running' AND `+waitsForNothing)
+	return ids, err
+}
+
+// EndAbandonedRuns ends those of the given runs that still wait for nothing and
+// took no step since then, and returns how many. Such a run lost its walk (the
+// server stopped in the middle of it) or the pause that would have resumed it.
+func (r *AutomationRepository) EndAbandonedRuns(ctx context.Context, runIDs []uuid.UUID, since time.Time) (int, error) {
+	var abandoned []string
+	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		// The same lock as DeleteNode's. An automation that is being changed has
+		// its runs looked at again another time.
+		if err := tx.SelectContext(ctx, &abandoned, `
+			SELECT r.id FROM automation_runs r JOIN automations a ON a.id = r.automation_id
+			WHERE r.id = ANY($1::uuid[]) AND r.status = 'running' AND `+waitsForNothing+`
+			  AND NOT EXISTS (SELECT 1 FROM automation_run_steps s WHERE s.run_id = r.id AND s.executed_at >= $2)
+			FOR NO KEY UPDATE OF a SKIP LOCKED`, uuidStrings(runIDs), since); err != nil {
+			return err
+		}
+		return failRuns(ctx, tx, abandoned, "this run was interrupted and cannot continue")
+	})
+	if err != nil {
+		return 0, err
+	}
+	return len(abandoned), nil
 }
 
 // --- Edges ------------------------------------------------------------------
@@ -835,17 +914,27 @@ func (r *AutomationRepository) ListRunsByAutomation(ctx context.Context, automat
 	return out, hasMore, nil
 }
 
-// CreateRunStep implements automationdom.Repository.CreateRunStep.
+// CreateRunStep implements automationdom.Repository.CreateRunStep. The failure
+// of a step that was removed since the walk read the graph is recorded at the
+// run's trigger: without it, the run would end as completed.
 func (r *AutomationRepository) CreateRunStep(ctx context.Context, s *automationdom.RunStep) error {
 	var errText *string
 	if s.Error != "" {
 		errText = &s.Error
 	}
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO automation_run_steps (id, run_id, node_id, status, input_snapshot, output_snapshot, error, executed_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		s.ID.String(), s.RunID.String(), s.NodeID.String(), string(s.Status), []byte(s.InputSnapshot), []byte(s.OutputSnapshot), errText, s.ExecutedAt,
-	)
+	insert := func(node string) error {
+		_, err := r.db.ExecContext(ctx, `
+			INSERT INTO automation_run_steps (id, run_id, node_id, status, input_snapshot, output_snapshot, error, executed_at)
+			VALUES ($1, $2, `+node+`, $4, $5, $6, $7, $8)`,
+			s.ID.String(), s.RunID.String(), s.NodeID.String(), string(s.Status), []byte(s.InputSnapshot), []byte(s.OutputSnapshot), errText, s.ExecutedAt,
+		)
+		return err
+	}
+	err := insert(`$3`)
+	var pgErr *pgconn.PgError
+	if s.Status == automationdom.RunStepFailed && errors.As(err, &pgErr) && pgErr.ConstraintName == "automation_run_steps_node_id_fkey" {
+		err = insert(`COALESCE((SELECT id FROM automation_nodes WHERE id = $3), (SELECT trigger_node_id FROM automation_runs WHERE id = $2))`)
+	}
 	return err
 }
 
