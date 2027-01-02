@@ -337,7 +337,7 @@ func TestDeleteNode_EndsARunThatPausesAtItMeanwhile(t *testing.T) {
 	run := fx.run(t, "running", time.Minute, time.Minute)
 	tx := fx.db.MustBegin()
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.Exec(`INSERT INTO automation_pending_delays (run_id, node_id, automation_id, project_id, resume_at)
+	if _, err := tx.ExecContext(context.Background(), `INSERT INTO automation_pending_delays (run_id, node_id, automation_id, project_id, resume_at)
 		VALUES ($1,$2,$3,$4, NOW())`, run, fx.waitNode, fx.autoID, fx.p); err != nil {
 		t.Fatal(err)
 	}
@@ -424,7 +424,7 @@ func TestEndAbandonedRuns_EndsOnlyRunsThatWaitForNothingAndStoodStill(t *testing
 	// automation that is being changed must not hold this up.
 	all := []uuid.UUID{abandoned, walked, waiting, atAgent, done}
 	tx := fx.db.MustBegin()
-	if _, err := tx.Exec(`SELECT 1 FROM automations WHERE id = $1 FOR NO KEY UPDATE`, fx.autoID); err != nil {
+	if _, err := tx.ExecContext(context.Background(), `SELECT 1 FROM automations WHERE id = $1 FOR NO KEY UPDATE`, fx.autoID); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := fx.repo.EndAbandonedRuns(ctx, all, lookedAt); err != nil || n != 0 {
