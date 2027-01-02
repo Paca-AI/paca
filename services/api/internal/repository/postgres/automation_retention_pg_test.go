@@ -331,6 +331,35 @@ func TestDeleteNode_EndsTheRunsPausedAtIt(t *testing.T) {
 	}
 }
 
+// A walk can reach a step that was removed after it had read the graph. Its
+// failure has no step to stand at then, and the run ended as completed.
+func TestCreateRunStep_KeepsTheFailureOfARemovedStep(t *testing.T) {
+	fx := newPausedRunFx(t)
+	ctx := context.Background()
+	run := fx.run(t, "running", time.Minute, time.Minute)
+	if err := fx.repo.DeleteNode(ctx, fx.waitNode); err != nil {
+		t.Fatal(err)
+	}
+	step := func(status automationdom.RunStepStatus, message string) error {
+		return fx.repo.CreateRunStep(ctx, &automationdom.RunStep{
+			ID: uuid.New(), RunID: run, NodeID: fx.waitNode, Status: status, Error: message, ExecutedAt: time.Now(),
+		})
+	}
+	if err := step(automationdom.RunStepFailed, "wait: store the pause"); err != nil {
+		t.Fatalf("the failure is lost: %v", err)
+	}
+	if got, want := fx.state(t, run), "running: wait: store the pause"; got != want {
+		t.Errorf("state = %q, want %q", got, want)
+	}
+	steps, err := fx.repo.ListRunStepsByRun(ctx, run)
+	if err != nil || steps[len(steps)-1].NodeID != fx.triggerID {
+		t.Errorf("recorded at %+v, err %v; want the trigger %s", steps[len(steps)-1], err, fx.triggerID)
+	}
+	if err := step(automationdom.RunStepCompleted, ""); err == nil {
+		t.Error("a completed step of a removed node must not pass for the trigger's")
+	}
+}
+
 // A walk can be storing its pause at the step that is deleted.
 func TestDeleteNode_EndsARunThatPausesAtItMeanwhile(t *testing.T) {
 	fx := newPausedRunFx(t)

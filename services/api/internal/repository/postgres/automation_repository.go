@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
@@ -913,17 +914,27 @@ func (r *AutomationRepository) ListRunsByAutomation(ctx context.Context, automat
 	return out, hasMore, nil
 }
 
-// CreateRunStep implements automationdom.Repository.CreateRunStep.
+// CreateRunStep implements automationdom.Repository.CreateRunStep. The failure
+// of a step that was removed since the walk read the graph is recorded at the
+// run's trigger: without it, the run would end as completed.
 func (r *AutomationRepository) CreateRunStep(ctx context.Context, s *automationdom.RunStep) error {
 	var errText *string
 	if s.Error != "" {
 		errText = &s.Error
 	}
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO automation_run_steps (id, run_id, node_id, status, input_snapshot, output_snapshot, error, executed_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		s.ID.String(), s.RunID.String(), s.NodeID.String(), string(s.Status), []byte(s.InputSnapshot), []byte(s.OutputSnapshot), errText, s.ExecutedAt,
-	)
+	insert := func(node string) error {
+		_, err := r.db.ExecContext(ctx, `
+			INSERT INTO automation_run_steps (id, run_id, node_id, status, input_snapshot, output_snapshot, error, executed_at)
+			VALUES ($1, $2, `+node+`, $4, $5, $6, $7, $8)`,
+			s.ID.String(), s.RunID.String(), s.NodeID.String(), string(s.Status), []byte(s.InputSnapshot), []byte(s.OutputSnapshot), errText, s.ExecutedAt,
+		)
+		return err
+	}
+	err := insert(`$3`)
+	var pgErr *pgconn.PgError
+	if s.Status == automationdom.RunStepFailed && errors.As(err, &pgErr) && pgErr.ConstraintName == "automation_run_steps_node_id_fkey" {
+		err = insert(`COALESCE((SELECT id FROM automation_nodes WHERE id = $3), (SELECT trigger_node_id FROM automation_runs WHERE id = $2))`)
+	}
 	return err
 }
 
