@@ -1096,6 +1096,8 @@ test.describe("Automation nodes — fields, subtasks, links, comments and notifi
 					.click();
 			};
 
+			await signIn(page);
+
 			// Its task, which the scheduler misses when the minute is over.
 			const first = await startRun("Deleted while its run waits");
 			expect(await statusOf(first.run)).toBe("running");
