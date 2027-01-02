@@ -1376,13 +1376,14 @@ func (c *AutomationConsumer) failPausedStep(ctx context.Context, runID, nodeID u
 // call finalizeRunIfDone itself — see resumeWalk's identical note.
 func (c *AutomationConsumer) resumeAfterDelay(ctx context.Context, delay *automationdom.PendingDelay) error {
 	automation, err := c.repo.FindAutomationByID(ctx, delay.AutomationID)
-	if err != nil {
+	switch {
+	case err != nil:
 		err = fmt.Errorf("find automation: %w", err)
-	} else if automation.Status != automationdom.StatusActive {
+	case automation.Status != automationdom.StatusActive:
 		// Not an error if the automation was archived/reverted-to-draft while
 		// this delay was outstanding — see resumeWalk's identical check.
 		return nil
-	} else {
+	default:
 		err = c.resumeWalkFrom(ctx, automation, delay.RunID, delay.ProjectID, delay.NodeID, delay.Context)
 	}
 	if reason := goneReason(err); reason != "" {
