@@ -529,7 +529,7 @@ func (r *Runner) runTurn(ctx context.Context, state *conversationState, conversa
 
 	client, sessionID, err := r.ensureSession(ctx, state, conversationID, projectID)
 	if err != nil {
-		if errors.Is(err, context.Canceled) {
+		if errors.Is(err, context.Canceled) || state.turnInterrupted() {
 			// Interrupted before the session was even established (still
 			// spawning the subprocess, or mid initialize/session/new) —
 			// same "no turn_status" treatment as an interrupt during
@@ -552,18 +552,13 @@ func (r *Runner) runTurn(ctx context.Context, state *conversationState, conversa
 		// updates that arrive after this point from leaking into the next
 		// turn's transcript.
 		r.finalizeTurn(state, conversationID, projectID)
-		if errors.Is(err, context.Canceled) {
-			// Interrupted before the agent ever answered (still spawning,
-			// or it didn't honor session/cancel within the grace period
-			// and got killed) — no turn_status for this case, matching the
-			// cooperative-cancel case just below — except for a pause.
+		if errors.Is(err, context.Canceled) || state.turnInterrupted() {
+			// Interrupted before the agent answered, or the agent replied to
+			// session/cancel with a non-Canceled RPC/transport error (including
+			// the force-kill closing the transport out from under Prompt) —
+			// no turn_status for stop_turn, matching the cooperative-cancel
+			// case below; pause_turn reports "finished".
 			r.reportFinishedIfRequested(state, conversationID, projectID)
-			return
-		}
-		// The force-kill after the grace period closed the transport out
-		// from under Prompt, surfacing as a non-Canceled error; the user
-		// asked to stop, so don't report that as failed.
-		if r.reportFinishedIfRequested(state, conversationID, projectID) {
 			return
 		}
 		r.log.Error("runner: conversation turn failed", "conversation_id", conversationID, "error", err)

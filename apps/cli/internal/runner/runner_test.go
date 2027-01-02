@@ -506,7 +506,16 @@ func runFakeACPAgent(behavior string) {
 					"result": map[string]any{"stopReason": stopReason}})
 				continue
 			}
-			if behavior == "cancel" {
+			if behavior == "cancel" || behavior == "cancel_error" {
+				if behavior == "cancel_error" {
+					// Emit an unbuffered tool_call update from inside session/prompt
+					// so the test can synchronize on it before sending Interrupt,
+					// avoiding a race where session/cancel arrives before session/prompt.
+					write(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{
+						"sessionId": "sess-1",
+						"update":    map[string]any{"sessionUpdate": "tool_call", "toolCallId": "tc-cancel", "title": "Working"},
+					}})
+				}
 				// Wait for the client to actually send session/cancel
 				// before answering, so the test's Interrupt call is what
 				// unblocks Prompt — not a race with an immediate reply.
@@ -517,6 +526,11 @@ func runFakeACPAgent(behavior string) {
 					if json.Unmarshal(in.Bytes(), &note) == nil && note.Method == "session/cancel" {
 						break
 					}
+				}
+				if behavior == "cancel_error" {
+					write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(msg.ID),
+						"error": map[string]any{"code": -32800, "message": "request cancelled"}})
+					continue
 				}
 				write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(msg.ID),
 					"result": map[string]any{"stopReason": "cancelled"}})
@@ -852,6 +866,82 @@ func TestEndToEndInterruptSuppressesTurnStatus(t *testing.T) {
 		if m["type"] == "turn_status" {
 			t.Fatalf("expected no turn_status for an interrupted turn, got %+v", m)
 		}
+	}
+}
+
+func TestEndToEndInterruptNonCanceledErrorSuppressesTurnStatus(t *testing.T) {
+	if testing.Short() {
+		t.Skip("spawns a real subprocess")
+	}
+
+	for _, tc := range []struct {
+		name       string
+		pause      bool
+		wantStatus string
+	}{
+		{name: "stop_turn", pause: false, wantStatus: ""},
+		{name: "pause_turn", pause: true, wantStatus: "finished"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setFakeAgentEnv(t, "cancel_error")
+
+			r, sent := newTestRunner(t)
+			state := &conversationState{
+				chunks:      newChunkBuffer(),
+				acpProvider: "custom",
+				command:     []string{os.Args[0]},
+			}
+			t.Cleanup(func() {
+				state.mu.Lock()
+				c := state.client
+				state.mu.Unlock()
+				if c != nil {
+					_ = c.Close()
+				}
+			})
+			r.mu.Lock()
+			r.conversations["conv-1"] = state
+			r.mu.Unlock()
+
+			r.StartTurn(context.Background(), map[string]any{
+				"conversation_id": "conv-1",
+				"project_id":      "proj-1",
+				"message":         "do something long-running",
+			})
+
+			waitForEventType(t, sent, "tool_call")
+			r.Interrupt("conv-1", tc.pause)
+
+			deadline := time.Now().Add(testTimeout)
+			for {
+				state.mu.Lock()
+				running := state.turnRunning
+				state.mu.Unlock()
+				if !running {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("timed out waiting for the interrupted turn to finish")
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+
+			if tc.wantStatus == "" {
+				for _, m := range sent.all() {
+					if m["type"] == "turn_status" {
+						t.Fatalf("expected no turn_status for stop_turn, got %+v", m)
+					}
+				}
+				return
+			}
+
+			waitForStatus(t, sent, tc.wantStatus)
+			for _, m := range sent.all() {
+				if m["type"] == "turn_status" && m["status"] == "failed" {
+					t.Fatalf("expected pause_turn not to report failed, got %+v", m)
+				}
+			}
+		})
 	}
 }
 
