@@ -448,7 +448,7 @@ func (r *Runner) Interrupt(conversationID string, pause bool) {
 	}
 
 	state.mu.Lock()
-	running := state.turnRunning
+	running := state.turnRunning && (state.currentConversationID == "" || state.currentConversationID == conversationID)
 	client := state.client
 	sessionID := state.sessionID
 	cancel := state.turnCancel
