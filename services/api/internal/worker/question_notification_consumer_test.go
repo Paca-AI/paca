@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,8 +13,11 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
+	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	"github.com/Paca-AI/api/internal/events"
+	"github.com/Paca-AI/api/internal/platform/authz/iam"
 )
 
 func TestIsAskQuestionResult(t *testing.T) {
@@ -104,11 +108,11 @@ type failingQuestionSvc struct {
 	got   notificationdom.NotifyQuestionInput
 
 	readErr error
-	read    [][2]uuid.UUID // notification, account
+	read    []uuid.UUID
 }
 
-func (s *failingQuestionSvc) MarkAsRead(_ context.Context, id, account uuid.UUID) error {
-	s.read = append(s.read, [2]uuid.UUID{id, account})
+func (s *failingQuestionSvc) MarkClosed(_ context.Context, id uuid.UUID) error {
+	s.read = append(s.read, id)
 	return s.readErr
 }
 
@@ -250,7 +254,7 @@ func TestQuestionConsumer_ARequestClosedWhileItIsAnnouncedEndsUpRead(t *testing.
 	convs.request, convs.closesAfterFirstLook = &agentdom.PermissionRequest{}, true
 	c.repo = convs
 	c.handle(permissionEvent(msg, "permission_request", `{"requestId":"r1"}`))
-	want := [2]uuid.UUID{notificationdom.PermissionRequestNotificationID(convs.conv.ID, "r1"), *convs.conv.ActorAccountID}
+	want := notificationdom.PermissionRequestNotificationID(convs.conv.ID, "r1")
 	if svc.calls != 1 || len(svc.read) != 1 || svc.read[0] != want || pendingQuestions(t, client) != 0 {
 		t.Fatalf("calls=%d read=%v pending=%d, want it announced and marked read", svc.calls, svc.read, pendingQuestions(t, client))
 	}
@@ -262,17 +266,19 @@ func TestQuestionConsumer_AClosedPermissionRequestMarksItsNotificationRead(t *te
 		wantPending int64
 	}{
 		"read":                 {nil, 0},
-		"there is none":        {notificationdom.ErrNotificationNotFound, 0},
 		"the database is down": {errors.New("db down"), 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			svc := &failingQuestionSvc{readErr: tc.err}
 			c, client, msg := questionFx(t, svc)
 			conv := c.repo.(fakeQuestionConvs).conv
+			// Whoever was told: an automation's run may be over by now, and with
+			// it the way to the person who made the automation.
+			conv.ActorAccountID = nil
 
 			c.handle(permissionEvent(msg, "permission_resolved", `{"requestId":"r1","outcome":"cancelled"}`))
 
-			want := [2]uuid.UUID{notificationdom.PermissionRequestNotificationID(conv.ID, "r1"), *conv.ActorAccountID}
+			want := notificationdom.PermissionRequestNotificationID(conv.ID, "r1")
 			if svc.calls != 0 || len(svc.read) != 1 || svc.read[0] != want {
 				t.Errorf("notified %d times, marked %v read, want %v", svc.calls, svc.read, want)
 			}
@@ -283,22 +289,157 @@ func TestQuestionConsumer_AClosedPermissionRequestMarksItsNotificationRead(t *te
 	}
 }
 
-// Nobody can be told about the request of a run no person started, and an event
-// without a request id names no request.
-func TestQuestionConsumer_PermissionEventsWithNobodyToTellAreSkipped(t *testing.T) {
-	for name, payload := range map[string]string{"no owner": `{"requestId":"r1"}`, "no request": `{}`, "not JSON": `x`} {
+// An event without a request id names no request.
+func TestQuestionConsumer_PermissionEventsWithoutARequestAreSkipped(t *testing.T) {
+	for name, payload := range map[string]string{"no request": `{}`, "not JSON": `x`} {
 		for _, eventType := range []string{"permission_request", "permission_resolved"} {
 			t.Run(name+"/"+eventType, func(t *testing.T) {
 				svc := &failingQuestionSvc{}
 				c, client, msg := questionFx(t, svc)
-				if name == "no owner" {
-					c.repo.(fakeQuestionConvs).conv.ActorAccountID = nil
-				}
 				c.handle(permissionEvent(msg, eventType, payload))
 				if svc.calls != 0 || len(svc.read) != 0 || pendingQuestions(t, client) != 0 {
 					t.Errorf("calls=%d read=%v pending=%d, want nothing but an ack", svc.calls, svc.read, pendingQuestions(t, client))
 				}
 			})
 		}
+	}
+}
+
+// fakeQuestionAutomations is an automation whose run waits for the fixture's
+// conversation, made by member, and who may read what.
+type fakeQuestionAutomations struct {
+	memberReader
+	wait      *automationdom.PendingAgentWait
+	made      *automationdom.Automation
+	member    *projectdom.ProjectMember
+	allowed   bool
+	waitErr   error
+	madeErr   error
+	memberErr error
+	authzErr  error
+	authzSeen []string
+}
+
+func (f *fakeQuestionAutomations) FindPendingAgentWait(context.Context, uuid.UUID) (*automationdom.PendingAgentWait, error) {
+	return f.wait, f.waitErr
+}
+
+func (f *fakeQuestionAutomations) FindAutomationByID(context.Context, uuid.UUID) (*automationdom.Automation, error) {
+	if f.madeErr != nil {
+		return nil, f.madeErr
+	}
+	return f.made, nil
+}
+
+func (f *fakeQuestionAutomations) FindMemberByID(context.Context, uuid.UUID) (*projectdom.ProjectMember, error) {
+	if f.memberErr != nil {
+		return nil, f.memberErr
+	}
+	return f.member, nil
+}
+
+func (f *fakeQuestionAutomations) AuthorizeThrough(_ context.Context, p iam.Principal, action, resource, through string) (iam.Result, error) {
+	f.authzSeen = []string{p.Type, p.ID, action, resource, through}
+	return iam.Result{Allowed: f.allowed}, f.authzErr
+}
+
+// An agent that an automation started has no person behind its conversation, so
+// its questions and permission requests go to whoever made the automation.
+func TestQuestionConsumer_AnAutomationsAgentAsksThePersonWhoMadeTheAutomation(t *testing.T) {
+	account := uuid.New()
+	for name, tc := range map[string]struct {
+		change      func(f *fakeQuestionAutomations)
+		wantCalls   int
+		wantPending int64
+	}{
+		"told":                         {func(*fakeQuestionAutomations) {}, 1, 0},
+		"may not read it any more":     {func(f *fakeQuestionAutomations) { f.allowed = false }, 0, 0},
+		"nobody is known to have made": {func(f *fakeQuestionAutomations) { f.made.CreatedBy = nil }, 0, 0},
+		"no such member":               {func(f *fakeQuestionAutomations) { f.memberErr = projectdom.ErrMemberNotFound }, 0, 0},
+		"made by an agent":             {func(f *fakeQuestionAutomations) { f.member.UserID = uuid.Nil }, 0, 0},
+		"automation deleted":           {func(f *fakeQuestionAutomations) { f.madeErr = automationdom.ErrNotFound }, 0, 0},
+		"not an automation's":          {func(f *fakeQuestionAutomations) { f.wait = nil }, 0, 0},
+		"the wait can't be read":       {func(f *fakeQuestionAutomations) { f.waitErr = errors.New("db down") }, 0, 1},
+		"the automation can't be read": {func(f *fakeQuestionAutomations) { f.madeErr = errors.New("db down") }, 0, 1},
+		"the member can't be read":     {func(f *fakeQuestionAutomations) { f.memberErr = errors.New("db down") }, 0, 1},
+		"the permission can't be read": {func(f *fakeQuestionAutomations) { f.authzErr = errors.New("db down") }, 0, 1},
+	} {
+		for eventType, payload := range map[string]string{
+			"permission_request": `{"requestId":"r1","toolCall":{"title":"Remove the old build"}}`,
+			"tool_call_update":   askResultPrefix + " " + askResultFence,
+		} {
+			t.Run(name+"/"+eventType, func(t *testing.T) {
+				madeBy := uuid.New()
+				f := &fakeQuestionAutomations{
+					wait:    &automationdom.PendingAgentWait{AutomationID: uuid.New()},
+					made:    &automationdom.Automation{CreatedBy: &madeBy},
+					member:  &projectdom.ProjectMember{ID: madeBy, AccountID: account, UserID: account, MemberType: "human"},
+					allowed: true,
+				}
+				tc.change(f)
+				svc := &failingQuestionSvc{}
+				c, client, msg := questionFx(t, svc)
+				conv := c.repo.(fakeQuestionConvs).conv
+				conv.ActorAccountID, conv.ProjectID, conv.AgentID = nil, uuid.New(), uuid.New()
+				c.memberRepo = f
+				c.WithAutomations(f, f)
+
+				c.handle(permissionEvent(msg, eventType, payload))
+
+				if got := pendingQuestions(t, client); svc.calls != tc.wantCalls || got != tc.wantPending {
+					t.Fatalf("notified %d times, %d pending; want %d and %d", svc.calls, got, tc.wantCalls, tc.wantPending)
+				}
+				if tc.wantCalls == 0 {
+					return
+				}
+				if svc.got.RecipientAccountID != account || svc.got.ConversationID != conv.ID {
+					t.Errorf("unexpected input: %+v", svc.got)
+				}
+				project := "project/" + conv.ProjectID.String()
+				want := []string{"user", account.String(), "conversations:read", project + "/conversation/" + conv.ID.String(), project + "/agent/" + conv.AgentID.String()}
+				if !slices.Equal(f.authzSeen, want) {
+					t.Errorf("asked for %v, want %v", f.authzSeen, want)
+				}
+			})
+		}
+	}
+}
+
+// A conversation that a person started stays theirs, also inside an automation.
+func TestQuestionConsumer_WhoStartedTheConversationComesFirst(t *testing.T) {
+	starter, member := uuid.New(), uuid.New()
+	for name, start := range map[string]func(conv *agentdom.AgentConversation){
+		"an account": func(conv *agentdom.AgentConversation) { conv.ActorAccountID = &starter },
+		"a member":   func(conv *agentdom.AgentConversation) { conv.ActorAccountID, conv.TriggeredByMemberID = nil, &member },
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := &failingQuestionSvc{}
+			c, _, msg := questionFx(t, svc)
+			start(c.repo.(fakeQuestionConvs).conv)
+			f := &fakeQuestionAutomations{waitErr: errors.New("must not be asked"), member: &projectdom.ProjectMember{AccountID: starter}}
+			c.memberRepo = f
+			c.WithAutomations(f, f)
+			c.handle(msg)
+			if svc.calls != 1 || svc.got.RecipientAccountID != starter {
+				t.Fatalf("notified %d times, recipient %s, want %s", svc.calls, svc.got.RecipientAccountID, starter)
+			}
+		})
+	}
+}
+
+// The event of a request can be read once more after the automation's run has
+// ended, when there is no way to its person any more.
+func TestQuestionConsumer_ARequestReadAgainAfterTheRunIsStillMarkedRead(t *testing.T) {
+	svc := &failingQuestionSvc{}
+	c, client, msg := questionFx(t, svc)
+	convs := c.repo.(fakeQuestionConvs)
+	convs.conv.ActorAccountID, convs.request = nil, &agentdom.PermissionRequest{Resolved: true}
+	c.repo = convs
+	f := &fakeQuestionAutomations{}
+	c.WithAutomations(f, f)
+	c.handle(permissionEvent(msg, "permission_request", `{"requestId":"r1"}`))
+	want := []uuid.UUID{notificationdom.PermissionRequestNotificationID(convs.conv.ID, "r1")}
+	if svc.calls != 0 || !slices.Equal(svc.read, want) || pendingQuestions(t, client) != 0 {
+		t.Fatalf("calls=%d read=%v pending=%d, want only %v marked read", svc.calls, svc.read, pendingQuestions(t, client), want)
 	}
 }

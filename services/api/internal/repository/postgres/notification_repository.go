@@ -514,6 +514,18 @@ func (r *NotificationRepository) MarkAsRead(ctx context.Context, id, userID uuid
 	return nil
 }
 
+// MarkClosed sets read_at on a notification, whoever received it, unless it was
+// read before.
+func (r *NotificationRepository) MarkClosed(ctx context.Context, id uuid.UUID) error {
+	if _, err := r.db.ExecContext(ctx, `
+		UPDATE notifications SET read_at = $1 WHERE id = $2 AND read_at IS NULL`,
+		time.Now(), id.String(),
+	); err != nil {
+		return fmt.Errorf("notification repo: mark closed: %w", err)
+	}
+	return nil
+}
+
 // MarkAllAsRead sets read_at on all unread notifications for userID.
 func (r *NotificationRepository) MarkAllAsRead(ctx context.Context, userID uuid.UUID) error {
 	_, err := r.db.ExecContext(ctx, `

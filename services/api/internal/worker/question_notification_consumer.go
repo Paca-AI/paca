@@ -14,8 +14,11 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
+	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	"github.com/Paca-AI/api/internal/events"
+	"github.com/Paca-AI/api/internal/platform/authz/iam"
 )
 
 const (
@@ -41,17 +44,33 @@ type questionConversationFinder interface {
 	FindPermissionRequest(ctx context.Context, conversationID uuid.UUID, requestID string) (*agentdom.PermissionRequest, error)
 }
 
+// questionAutomationFinder resolves the automation whose run waits for a
+// conversation; satisfied by the automation repository.
+type questionAutomationFinder interface {
+	FindPendingAgentWait(ctx context.Context, conversationID uuid.UUID) (*automationdom.PendingAgentWait, error)
+	FindAutomationByID(ctx context.Context, id uuid.UUID) (*automationdom.Automation, error)
+}
+
+// conversationAuthorizer decides whether an account may read a conversation;
+// satisfied by *iam.Authorizer.
+type conversationAuthorizer interface {
+	AuthorizeThrough(ctx context.Context, p iam.Principal, action, resource, through string) (iam.Result, error)
+}
+
 // QuestionNotificationConsumer watches the conversation event stream for what
 // waits for the conversation's owner, and notifies them: an agent's
 // ask_user_question result, and the permission requests of an acp agent whose
-// auto-approve is off. The notification of a permission request is marked read
-// once the request is closed. It reads StreamAgentEvents through its own
+// auto-approve is off. An automation's conversation has no owner, so there the
+// person who made the automation is told. The notification of a permission
+// request is marked read once the request is closed. It reads StreamAgentEvents through its own
 // consumer group (the realtime service has another), starting from new events
 // only.
 type QuestionNotificationConsumer struct {
 	client          *redis.Client
 	repo            questionConversationFinder
 	memberRepo      memberReader
+	automations     questionAutomationFinder // nil: nobody is told about an automation's conversation
+	authz           conversationAuthorizer
 	notificationSvc notificationdom.Service
 	log             *slog.Logger
 	consumerName    string
@@ -78,6 +97,13 @@ func NewQuestionNotificationConsumer(client *redis.Client, repo questionConversa
 		stopCh:          make(chan struct{}),
 		doneCh:          make(chan struct{}),
 	}
+}
+
+// WithAutomations also notifies about the conversations that automations
+// start: the person who made the automation, while they may read them.
+func (c *QuestionNotificationConsumer) WithAutomations(automations questionAutomationFinder, authz conversationAuthorizer) *QuestionNotificationConsumer {
+	c.automations, c.authz = automations, authz
+	return c
 }
 
 // Start creates the consumer group if needed and reads in the background.
@@ -264,19 +290,11 @@ func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 		return // not acked — the reclaimer redelivers it, then dead-letters it if it keeps failing
 	}
 
-	recipient := c.owner(ctx, conv)
-	if recipient == uuid.Nil {
-		c.ack(ctx, msg.ID)
-		return
-	}
-	switch {
-	case eventType == "permission_resolved":
-		// Answered, by anyone, or cancelled: nothing waits for the owner any more.
-		err = c.markRead(ctx, conv.ID, requestID, recipient)
-	case requestID != "":
-		err = c.notifyRequest(ctx, conv, recipient, requestID, question)
-	default:
-		err = c.notify(ctx, conv, recipient, uuid.Nil, question)
+	if eventType == "permission_resolved" {
+		// Answered, by anyone, or cancelled: nothing waits for a person any more.
+		err = c.markClosed(ctx, conv.ID, requestID)
+	} else {
+		err = c.tell(ctx, conv, requestID, question)
 	}
 	if err != nil {
 		// Not acked: the reclaimer redelivers it and dead-letters it if it keeps
@@ -287,30 +305,39 @@ func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 	c.ack(ctx, msg.ID)
 }
 
-// notifyRequest tells the owner about a permission request. One that is closed
-// by now, because the event is read late or once more, is not announced.
-func (c *QuestionNotificationConsumer) notifyRequest(ctx context.Context, conv *agentdom.AgentConversation, recipient uuid.UUID, requestID, action string) error {
-	closed, err := c.requestClosed(ctx, conv.ID, requestID)
-	if err == nil && !closed {
-		if err := c.notify(ctx, conv, recipient, notificationdom.PermissionRequestNotificationID(conv.ID, requestID), action); err != nil {
+// tell notifies the person behind the conversation, if there is one. requestID
+// is "" for a question. A permission request that is closed by now, because the
+// event is read late or once more, is not announced.
+func (c *QuestionNotificationConsumer) tell(ctx context.Context, conv *agentdom.AgentConversation, requestID, question string) error {
+	if requestID != "" {
+		// Before looking for the person: once closed, there may be nobody to find.
+		if closed, err := c.requestClosed(ctx, conv.ID, requestID); err != nil {
 			return err
+		} else if closed {
+			return c.markClosed(ctx, conv.ID, requestID)
 		}
-		// Another replica may have handled its end in between, and found no
-		// notification to mark read.
-		closed, err = c.requestClosed(ctx, conv.ID, requestID)
 	}
+	recipient, err := c.owner(ctx, conv)
+	if err != nil || recipient == uuid.Nil {
+		return err
+	}
+	if requestID == "" {
+		return c.notify(ctx, conv, recipient, uuid.Nil, question)
+	}
+	if err := c.notify(ctx, conv, recipient, notificationdom.PermissionRequestNotificationID(conv.ID, requestID), question); err != nil {
+		return err
+	}
+	// Another replica may have handled its end in between, and found no
+	// notification to mark read.
+	closed, err := c.requestClosed(ctx, conv.ID, requestID)
 	if err != nil || !closed {
 		return err
 	}
-	return c.markRead(ctx, conv.ID, requestID, recipient)
+	return c.markClosed(ctx, conv.ID, requestID)
 }
 
-func (c *QuestionNotificationConsumer) markRead(ctx context.Context, conversationID uuid.UUID, requestID string, recipient uuid.UUID) error {
-	err := c.notificationSvc.MarkAsRead(ctx, notificationdom.PermissionRequestNotificationID(conversationID, requestID), recipient)
-	if errors.Is(err, notificationdom.ErrNotificationNotFound) {
-		return nil
-	}
-	return err
+func (c *QuestionNotificationConsumer) markClosed(ctx context.Context, conversationID uuid.UUID, requestID string) error {
+	return c.notificationSvc.MarkClosed(ctx, notificationdom.PermissionRequestNotificationID(conversationID, requestID))
 }
 
 // requestClosed reports whether a permission request was answered or cancelled.
@@ -325,18 +352,54 @@ func (c *QuestionNotificationConsumer) requestClosed(ctx context.Context, conver
 	return req.Resolved, nil
 }
 
-// owner is the account of the person the conversation belongs to, or uuid.Nil
-// for a run that no person started.
-func (c *QuestionNotificationConsumer) owner(ctx context.Context, conv *agentdom.AgentConversation) uuid.UUID {
+// owner is the account of the person the conversation belongs to, or of the one
+// who made the automation that started it. It is uuid.Nil when there is nobody.
+func (c *QuestionNotificationConsumer) owner(ctx context.Context, conv *agentdom.AgentConversation) (uuid.UUID, error) {
 	switch {
 	case conv.ActorAccountID != nil:
-		return *conv.ActorAccountID
-	case conv.TriggeredByMemberID != nil && c.memberRepo != nil:
-		if m, err := c.memberRepo.FindMemberByID(ctx, *conv.TriggeredByMemberID); err == nil {
-			return m.AccountID
+		return *conv.ActorAccountID, nil
+	case conv.TriggeredByMemberID != nil:
+		if c.memberRepo != nil {
+			if m, err := c.memberRepo.FindMemberByID(ctx, *conv.TriggeredByMemberID); err == nil {
+				return m.AccountID, nil
+			}
 		}
+		return uuid.Nil, nil
+	case c.automations != nil:
+		return c.automationOwner(ctx, conv)
 	}
-	return uuid.Nil
+	return uuid.Nil, nil
+}
+
+// automationOwner is the account of the person who made the automation whose
+// run waits for conv, if they may still read it. An automation made by an agent
+// has no such person.
+func (c *QuestionNotificationConsumer) automationOwner(ctx context.Context, conv *agentdom.AgentConversation) (uuid.UUID, error) {
+	wait, err := c.automations.FindPendingAgentWait(ctx, conv.ID)
+	if err != nil || wait == nil {
+		return uuid.Nil, err
+	}
+	automation, err := c.automations.FindAutomationByID(ctx, wait.AutomationID)
+	if errors.Is(err, automationdom.ErrNotFound) || (err == nil && automation.CreatedBy == nil) {
+		return uuid.Nil, nil
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	member, err := c.memberRepo.FindMemberByID(ctx, *automation.CreatedBy)
+	if errors.Is(err, projectdom.ErrMemberNotFound) || (err == nil && member.UserID == uuid.Nil) {
+		return uuid.Nil, nil
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	project := iam.ProjectResource(conv.ProjectID.String())
+	res, err := c.authz.AuthorizeThrough(ctx, iam.User(member.AccountID.String()), string(iam.ActionConversationsRead),
+		project+"/conversation/"+conv.ID.String(), project+"/agent/"+conv.AgentID.String())
+	if err != nil || !res.Allowed {
+		return uuid.Nil, err
+	}
+	return member.AccountID, nil
 }
 
 func (c *QuestionNotificationConsumer) notify(ctx context.Context, conv *agentdom.AgentConversation, recipient, id uuid.UUID, question string) error {

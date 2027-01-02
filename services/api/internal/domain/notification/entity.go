@@ -122,6 +122,9 @@ type Repository interface {
 	// Returns ErrNotificationNotFound when the notification does not exist or
 	// does not belong to userID. Idempotent: already-read notifications succeed.
 	MarkAsRead(ctx context.Context, id, userID uuid.UUID) error
+	// MarkClosed sets read_at on a notification, whoever received it, unless it
+	// was read before. It is not an error when there is none with this ID.
+	MarkClosed(ctx context.Context, id uuid.UUID) error
 	// MarkAllAsRead sets read_at on all unread notifications for userID.
 	MarkAllAsRead(ctx context.Context, userID uuid.UUID) error
 	// MarkDelivered records that the channel's delivery of a notification
@@ -164,6 +167,9 @@ type Service interface {
 	UnreadCount(ctx context.Context, userID uuid.UUID) (int64, error)
 	// MarkAsRead marks a single notification as read.
 	MarkAsRead(ctx context.Context, id, userID uuid.UUID) error
+	// MarkClosed marks a notification read, whoever received it, because what
+	// it asks for was settled. It does nothing when there is none with this ID.
+	MarkClosed(ctx context.Context, id uuid.UUID) error
 	// MarkAllAsRead marks all notifications for the user as read.
 	MarkAllAsRead(ctx context.Context, userID uuid.UUID) error
 }

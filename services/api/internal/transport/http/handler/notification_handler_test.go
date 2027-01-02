@@ -79,6 +79,8 @@ func (m *mockNotificationSvc) MarkAsRead(ctx context.Context, id, userID uuid.UU
 	return nil
 }
 
+func (m *mockNotificationSvc) MarkClosed(context.Context, uuid.UUID) error { return nil }
+
 func (m *mockNotificationSvc) MarkAllAsRead(ctx context.Context, userID uuid.UUID) error {
 	if m.markAllAsRead != nil {
 		return m.markAllAsRead(ctx, userID)
