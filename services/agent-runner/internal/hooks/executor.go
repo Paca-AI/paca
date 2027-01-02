@@ -10,6 +10,9 @@ import (
 	"time"
 )
 
+// ResultSink receives completed hook execution results.
+type ResultSink func(Hook, Result)
+
 // CommandRunner executes a hook command and connects its standard streams.
 type CommandRunner interface {
 	Run(ctx context.Context, command, workdir string, stdin io.Reader, stdout, stderr io.Writer) error
@@ -53,7 +56,8 @@ func (f CommandRunnerFunc) Run(ctx context.Context, command, workdir string, std
 
 // Executor runs hooks through a command runner.
 type Executor struct {
-	Runner CommandRunner
+	Runner   CommandRunner
+	OnResult ResultSink
 }
 
 // NewExecutor creates a hook executor backed by runner.
@@ -61,15 +65,26 @@ func NewExecutor(runner CommandRunner) Executor {
 	return Executor{Runner: runner}
 }
 
+// NewExecutorWithResult creates an executor that reports each completed result.
+func NewExecutorWithResult(runner CommandRunner, onResult ResultSink) Executor {
+	return Executor{Runner: runner, OnResult: onResult}
+}
+
 // Execute sends trigger to hook and returns the resulting decision and metadata.
 func (e Executor) Execute(ctx context.Context, hook Hook, trigger Trigger) Result {
 	started := time.Now()
 	result := Result{Decision: DecisionAllow}
+	defer func() {
+		if e.OnResult != nil {
+			e.OnResult(hook, result)
+		}
+	}()
 	payload, err := json.Marshal(trigger)
 	if err != nil {
 		result.Error = fmt.Sprintf("marshal trigger: %v", err)
 		result.Duration = time.Since(started)
-		return applyErrorPolicy(result, hook)
+		result = applyErrorPolicy(result, hook)
+		return result
 	}
 
 	timeoutCtx, cancel := context.WithTimeout(ctx, hook.Timeout())
@@ -78,7 +93,8 @@ func (e Executor) Execute(ctx context.Context, hook Hook, trigger Trigger) Resul
 	if e.Runner == nil {
 		result.Error = "hook command runner is not configured"
 		result.Duration = time.Since(started)
-		return applyErrorPolicy(result, hook)
+		result = applyErrorPolicy(result, hook)
+		return result
 	}
 	err = e.Runner.Run(timeoutCtx, hook.Command, trigger.Workdir, bytes.NewReader(payload), &stdout, &stderr)
 	result.Stdout = stdout.String()
@@ -89,11 +105,13 @@ func (e Executor) Execute(ctx context.Context, hook Hook, trigger Trigger) Resul
 		result.TimedOut = true
 		result.ExitCode = -1
 		result.Error = "hook timed out"
-		return applyErrorPolicy(result, hook)
+		result = applyErrorPolicy(result, hook)
+		return result
 	}
 	if err != nil && result.ExitCode == 0 {
 		result.Error = err.Error()
-		return applyErrorPolicy(result, hook)
+		result = applyErrorPolicy(result, hook)
+		return result
 	}
 	switch result.ExitCode {
 	case 0:

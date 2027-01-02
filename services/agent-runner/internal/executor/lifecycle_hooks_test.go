@@ -131,21 +131,21 @@ func TestApplyHookOutput(t *testing.T) {
 }
 
 func TestLifecycleHookExecutorRequiresLLMAgentWithHooks(t *testing.T) {
-	e := &Executor{}
+	e := &Executor{opts: Options{AgentHooksEnabled: true}}
 	trigger := agent.Trigger{ConversationID: uuid.New()}
-	if _, ok := e.lifecycleHookExecutor(agent.Config{AgentType: agent.AgentTypeProviderCLI, Hooks: []hooks.Hook{{Enabled: true}}}, trigger, "c", false); ok {
+	if _, ok := e.lifecycleHookExecutor(context.Background(), agent.Config{AgentType: agent.AgentTypeProviderCLI, Hooks: []hooks.Hook{{Enabled: true}}}, trigger, "c", false); ok {
 		t.Fatal("provider_cli must not get lifecycle hooks")
 	}
-	if _, ok := e.lifecycleHookExecutor(agent.Config{AgentType: agent.AgentTypeLLM}, trigger, "c", false); ok {
+	if _, ok := e.lifecycleHookExecutor(context.Background(), agent.Config{AgentType: agent.AgentTypeLLM}, trigger, "c", false); ok {
 		t.Fatal("agent without hooks must not get lifecycle hooks")
 	}
-	if _, ok := e.lifecycleHookExecutor(agent.Config{AgentType: agent.AgentTypeLLM, Hooks: []hooks.Hook{{Enabled: true}}}, trigger, "c", false); ok {
+	if _, ok := e.lifecycleHookExecutor(context.Background(), agent.Config{AgentType: agent.AgentTypeLLM, Hooks: []hooks.Hook{{Enabled: true}}}, trigger, "c", false); ok {
 		t.Fatal("backend without stdin exec must not get lifecycle hooks")
 	}
 
 	stdinBackend := &stdinSandbox{}
-	e = &Executor{sandboxMgr: stdinBackend}
-	executor, ok := e.lifecycleHookExecutor(agent.Config{AgentType: agent.AgentTypeLLM, Hooks: []hooks.Hook{{Enabled: true}}}, trigger, "container-1", false)
+	e = &Executor{sandboxMgr: stdinBackend, opts: Options{AgentHooksEnabled: true}}
+	executor, ok := e.lifecycleHookExecutor(context.Background(), agent.Config{AgentType: agent.AgentTypeLLM, Hooks: []hooks.Hook{{Enabled: true}}}, trigger, "container-1", false)
 	if !ok {
 		t.Fatal("llm agent with hooks and stdin backend must get lifecycle hooks")
 	}

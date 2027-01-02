@@ -59,22 +59,34 @@ func hookProjectID(trigger agent.Trigger) string {
 // on a backend that can exec with stdin; every other case reports false and
 // the turn runs hook-free exactly as before.
 func (e *Executor) lifecycleHookExecutor(
+	ctx context.Context,
 	cfg agent.Config,
 	trigger agent.Trigger,
 	containerID string,
 	environment bool,
 ) (hooks.Executor, bool) {
-	if cfg.AgentType != agent.AgentTypeLLM || len(cfg.Hooks) == 0 {
+	if !e.opts.AgentHooksEnabled || cfg.AgentType != agent.AgentTypeLLM || len(cfg.Hooks) == 0 {
 		return hooks.Executor{}, false
 	}
 	backend, ok := e.hookBackend(containerID, environment)
 	if !ok {
 		return hooks.Executor{}, false
 	}
-	return hooks.NewExecutor(hooks.SandboxRunner{
+	return hooks.NewExecutorWithResult(hooks.SandboxRunner{
 		Backend:     backend,
 		ContainerID: containerID,
-	}), true
+	}, e.hookResultCallback(ctx, trigger)), true
+}
+
+func (e *Executor) hookResultCallback(ctx context.Context, trigger agent.Trigger) hooks.ResultSink {
+	return func(hook hooks.Hook, result hooks.Result) {
+		if sink := hooks.ResultSinkFromContext(ctx); sink != nil {
+			sink(hook, result)
+		}
+		if e.log != nil {
+			e.log.Info("executor: agent hook completed", "hook_id", hook.ID, "event", hook.Event, "exit_code", result.ExitCode, "duration", result.Duration, "timed_out", result.TimedOut, "conversation_id", trigger.ConversationID)
+		}
+	}
 }
 
 // runLifecycleHooks executes every hook matching event (toolNames nil for

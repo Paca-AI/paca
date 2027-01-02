@@ -27,11 +27,24 @@ type PermissionGate struct {
 	// Log receives hook failure warnings for observational events
 	// (tool.call.after); nil disables logging.
 	Log *slog.Logger
+	// OnResult receives each hook result for conversation observability.
+	OnResult hooks.ResultSink
 }
 
 // SetPermissionGate configures hooks used for tool permission requests.
 func (c *Client) SetPermissionGate(gate PermissionGate) {
+	gate.Executor.OnResult = gate.OnResult
 	c.permissionGate = &gate
+}
+
+// SetHookResultSink updates the observer for hook executions on this client.
+// It is set after the client is created because the handler owns the durable
+// conversation-event callback for the current turn.
+func (c *Client) SetHookResultSink(sink hooks.ResultSink) {
+	if c.permissionGate == nil {
+		c.permissionGate = &PermissionGate{}
+	}
+	c.permissionGate.OnResult = sink
 }
 
 type permissionOption struct {
