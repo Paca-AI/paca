@@ -302,6 +302,7 @@
 				"agentTypeProviderCLI": "Provider CLI",
 				"secretsTitle": "가져온 후 입력",
 				"secretsHint": "이 환경 변수는 번들에 포함되지 않습니다. 이름만 빈 값으로 가져왔으므로 가져온 후 값을 설정하세요.",
+				"secretsWhere": "값을 입력하려면 에이전트를 열고 'MCP 서버'에서 서버를, 또는 '환경 변수'에서 변수를 편집하세요.",
 				"apply": "적용",
 				"applying": "적용 중…",
 				"applyFailed": "가져오기에 실패했습니다. 다시 시도하세요.",
@@ -482,6 +483,8 @@
 				"activity": "활동",
 				"git": "Git"
 			},
+			"edit": "{{name}} 편집",
+			"remove": "{{name}} 제거",
 			"globalRole": {
 				"title": "전역 역할",
 				"description": "이 에이전트가 전역 범위에서 할 수 있는 작업(예: 홈 및 관리자 채팅)을 결정합니다. 프로젝트 안에서 할 수 있는 작업은 해당 프로젝트에서의 역할에 따라 결정됩니다.",
@@ -622,9 +625,30 @@
 					"argsHint": "(공백으로 구분)",
 					"urlLabel": "URL",
 					"headersLabel": "헤더",
-					"headersHint": "(한 줄에 하나, 이름: 값)",
+					"envLabel": "환경 변수",
 					"cancel": "취소",
 					"addServer": "서버 추가"
+				},
+				"editDialog": {
+					"title": "MCP 서버 편집",
+					"description": "이름이나 전송 방식을 바꾸려면 새 서버를 추가하세요.",
+					"argsHint": "(한 줄에 하나)",
+					"reentryWarning": "저장된 값은 새 URL, 명령어 또는 인자로 전달되지 않습니다. 각 값을 다시 입력하거나 제거해야 합니다.",
+					"reentryRefused": "서버가 저장되지 않았습니다. URL, 명령어 또는 인자가 변경되어 저장된 값을 모두 다시 입력하거나 제거해야 합니다.",
+					"updateFailed": "MCP 서버를 업데이트하지 못했습니다. 다시 시도해 주세요."
+				},
+				"values": {
+					"name": "이름",
+					"value": "값",
+					"valueOf": "{{name}}의 값",
+					"unchanged": "변경 없음",
+					"savedHint": "저장된 값은 표시되지 않습니다. 비워 두면 저장된 내용이 유지됩니다. 번들을 가져온 후에는 입력하기 전까지 저장된 값이 비어 있습니다.",
+					"pasteHint": "저장한 후에는 값이 다시 표시되지 않습니다. 이름 필드에 {{example}} 형식의 여러 줄을 붙여넣을 수 있습니다.",
+					"addHeader": "헤더 추가",
+					"removeRow": "이 행 제거",
+					"incomplete": "새 행마다 이름과 값이 필요합니다.",
+					"duplicate": "{{name}}이(가) 두 번 이상 있습니다.",
+					"invalidName": "변수 이름에는 영문, 숫자, 밑줄만 사용할 수 있으며 숫자로 시작할 수 없습니다."
 				},
 				"system": {
 					"title": "시스템 MCP 서버",
@@ -653,6 +677,12 @@
 					"keyReserved": "해당 키는 샌드박스 자체를 위해 예약되어 있습니다. 다른 키를 선택하세요.",
 					"addFailed": "환경 변수를 추가하지 못했습니다. 다시 시도해 주세요.",
 					"redirectsApiKey": "이 변수는 저장된 API 키가 전송되는 위치를 바꿉니다. 키를 추가하기 전에 설정하거나 기본 URL을 사용하세요."
+				},
+				"editDialog": {
+					"title": "환경 변수 편집",
+					"description": "저장된 값은 표시되지 않습니다. 바꾸려면 새 값을 입력하세요.",
+					"valueLabel": "새 값",
+					"updateFailed": "환경 변수를 업데이트하지 못했습니다. 다시 시도해 주세요."
 				}
 			},
 			"skills": {

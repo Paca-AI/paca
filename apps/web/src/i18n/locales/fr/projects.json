@@ -302,6 +302,7 @@
 				"agentTypeProviderCLI": "Provider CLI",
 				"secretsTitle": "À saisir après l'import",
 				"secretsHint": "Ces variables d'environnement ne sont pas incluses dans le paquet. Leurs noms ont été importés avec des valeurs vides ; définissez-les après l'import.",
+				"secretsWhere": "Ouvrez l'agent pour les saisir : modifiez le serveur sous Serveurs MCP, ou la variable sous Environnement.",
 				"apply": "Appliquer",
 				"applying": "Application…",
 				"applyFailed": "L'import a échoué. Réessayez.",
@@ -482,6 +483,8 @@
 				"activity": "Activité",
 				"git": "Git"
 			},
+			"edit": "Modifier {{name}}",
+			"remove": "Retirer {{name}}",
 			"globalRole": {
 				"title": "Rôle global",
 				"description": "Ce que cet agent peut faire à l'échelle globale, par exemple depuis le chat de l'accueil et de l'administration. Ce qu'il peut faire dans un projet dépend de son rôle dans ce projet.",
@@ -624,9 +627,30 @@
 					"argsHint": "(séparés par des espaces)",
 					"urlLabel": "URL",
 					"headersLabel": "En-têtes",
-					"headersHint": "(un par ligne, Nom: valeur)",
+					"envLabel": "Variables d'environnement",
 					"cancel": "Annuler",
 					"addServer": "Ajouter le serveur"
+				},
+				"editDialog": {
+					"title": "Modifier le serveur MCP",
+					"description": "Pour changer le nom ou le transport, ajoutez plutôt un nouveau serveur.",
+					"argsHint": "(un par ligne)",
+					"reentryWarning": "Les valeurs enregistrées ne sont pas transmises à une nouvelle URL, une nouvelle commande ou de nouveaux arguments. Chacune doit être saisie à nouveau ou retirée.",
+					"reentryRefused": "Le serveur n'a pas été enregistré. L'URL, la commande ou les arguments ont changé : chaque valeur enregistrée doit être saisie à nouveau ou retirée.",
+					"updateFailed": "Échec de la mise à jour du serveur MCP. Veuillez réessayer."
+				},
+				"values": {
+					"name": "Nom",
+					"value": "Valeur",
+					"valueOf": "Valeur de {{name}}",
+					"unchanged": "Inchangée",
+					"savedHint": "Les valeurs enregistrées ne sont jamais affichées. Laissez un champ vide pour conserver ce qui est enregistré. Après l'import d'un paquet, les valeurs enregistrées sont vides tant que vous ne les avez pas saisies.",
+					"pasteHint": "Les valeurs ne sont plus affichées après l'enregistrement. Vous pouvez coller plusieurs lignes {{example}} dans un champ de nom.",
+					"addHeader": "Ajouter un en-tête",
+					"removeRow": "Retirer cette ligne",
+					"incomplete": "Chaque nouvelle ligne doit avoir un nom et une valeur.",
+					"duplicate": "{{name}} apparaît plusieurs fois.",
+					"invalidName": "Le nom d'une variable ne contient que des lettres, des chiffres et des underscores, et ne commence pas par un chiffre."
 				},
 				"system": {
 					"title": "Serveurs MCP système",
@@ -655,6 +679,12 @@
 					"keyReserved": "Cette clé est réservée au sandbox lui-même. Choisissez-en une autre.",
 					"addFailed": "Échec de l'ajout de la variable d'environnement. Veuillez réessayer.",
 					"redirectsApiKey": "Cette variable modifie la destination de la clé d'API enregistrée. Définissez-la avant d'ajouter la clé, ou utilisez l'URL de base."
+				},
+				"editDialog": {
+					"title": "Modifier la variable d'environnement",
+					"description": "La valeur enregistrée n'est jamais affichée. Saisissez-en une nouvelle pour la remplacer.",
+					"valueLabel": "Nouvelle valeur",
+					"updateFailed": "Échec de la mise à jour de la variable d'environnement. Veuillez réessayer."
 				}
 			},
 			"skills": {

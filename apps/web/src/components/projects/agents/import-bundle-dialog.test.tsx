@@ -181,6 +181,9 @@ describe("ImportBundleDialog", () => {
 		expect(await screen.findByText("Bundle imported")).toBeInTheDocument();
 		expect(screen.getByText("Agents created: 1")).toBeInTheDocument();
 		expect(screen.getByText("agent/reviewer:API_KEY")).toBeInTheDocument();
+		expect(
+			screen.getByText(/Open the agent to enter them/),
+		).toBeInTheDocument();
 
 		await user.click(screen.getByRole("button", { name: "Done" }));
 		expect(onOpenChange).toHaveBeenCalledWith(false);

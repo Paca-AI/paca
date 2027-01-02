@@ -256,6 +256,26 @@ Feature: AI agent management
       And adding an MCP server is not offered
 
   @authenticated
+  Rule: The secret values of an agent's MCP servers
+
+    Scenario: A stdio server gets its environment values in the web and keeps them when it is edited
+      Given a project with an LLM agent that has no MCP servers
+      When the user opens the agent's "MCP Servers" tab
+      And the user adds the stdio server "tracker" with the environment variable "E2E_TOKEN"
+      Then the API should list "E2E_TOKEN" for the server with its value masked
+      When the user edits "tracker"
+      Then the field for "E2E_TOKEN" should be empty
+      When the user adds the variable "E2E_REGION" and saves
+      Then the API should list "E2E_TOKEN" and "E2E_REGION" with their values masked
+      When the user edits "tracker" and changes its command and the value of "E2E_REGION" only
+      Then the dialog should say that the saved values must be entered again or removed
+      When the user saves
+      Then the dialog should say that the server was not saved
+      And the server should still have its old command
+      When the user enters the value of "E2E_TOKEN" again and saves
+      Then the server should have its new command and both variables
+
+  @authenticated
   Rule: Deleting a project agent
 
     Background:

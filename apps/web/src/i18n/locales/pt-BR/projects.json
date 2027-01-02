@@ -302,6 +302,7 @@
 				"agentTypeProviderCLI": "Provider CLI",
 				"secretsTitle": "Informar após importar",
 				"secretsHint": "Essas variáveis de ambiente não estão no pacote. Os nomes foram importados com valores vazios; defina-os após a importação.",
+				"secretsWhere": "Abra o agente para informá-los: edite o servidor em Servidores MCP ou a variável em Ambiente.",
 				"apply": "Aplicar",
 				"applying": "Aplicando…",
 				"applyFailed": "Falha na importação. Tente novamente.",
@@ -482,6 +483,8 @@
 				"activity": "Atividade",
 				"git": "Git"
 			},
+			"edit": "Editar {{name}}",
+			"remove": "Remover {{name}}",
 			"globalRole": {
 				"title": "Função global",
 				"description": "O que este agente pode fazer no escopo global, por exemplo a partir do chat da página inicial e da administração. O que ele pode fazer dentro de um projeto vem da sua função nesse projeto.",
@@ -624,9 +627,30 @@
 					"argsHint": "(separados por espaço)",
 					"urlLabel": "URL",
 					"headersLabel": "Cabeçalhos",
-					"headersHint": "(um por linha, Nome: valor)",
+					"envLabel": "Variáveis de ambiente",
 					"cancel": "Cancelar",
 					"addServer": "Adicionar servidor"
+				},
+				"editDialog": {
+					"title": "Editar servidor MCP",
+					"description": "Para mudar o nome ou o transporte, adicione um novo servidor.",
+					"argsHint": "(um por linha)",
+					"reentryWarning": "Os valores salvos não são repassados a uma nova URL, comando ou argumentos. Cada um precisa ser informado novamente ou removido.",
+					"reentryRefused": "O servidor não foi salvo. A URL, o comando ou os argumentos mudaram, então cada valor salvo precisa ser informado novamente ou removido.",
+					"updateFailed": "Falha ao atualizar o servidor MCP. Tente novamente."
+				},
+				"values": {
+					"name": "Nome",
+					"value": "Valor",
+					"valueOf": "Valor de {{name}}",
+					"unchanged": "Sem alteração",
+					"savedHint": "Os valores salvos nunca são exibidos. Deixe um campo vazio para manter o que está salvo. Após importar um pacote, os valores salvos ficam vazios até você informá-los.",
+					"pasteHint": "Os valores não são exibidos novamente depois de salvos. Você pode colar várias linhas {{example}} em um campo de nome.",
+					"addHeader": "Adicionar cabeçalho",
+					"removeRow": "Remover esta linha",
+					"incomplete": "Cada nova linha precisa de um nome e um valor.",
+					"duplicate": "{{name}} aparece mais de uma vez.",
+					"invalidName": "O nome de uma variável tem apenas letras, dígitos e underscores, e não começa com um dígito."
 				},
 				"system": {
 					"title": "Servidores MCP do sistema",
@@ -655,6 +679,12 @@
 					"keyReserved": "Essa chave é reservada para o próprio sandbox. Escolha outra.",
 					"addFailed": "Falha ao adicionar a variável de ambiente. Tente novamente.",
 					"redirectsApiKey": "Esta variável muda para onde a chave de API armazenada é enviada. Defina-a antes de adicionar a chave ou use a URL base."
+				},
+				"editDialog": {
+					"title": "Editar variável de ambiente",
+					"description": "O valor salvo nunca é exibido. Informe um novo para substituí-lo.",
+					"valueLabel": "Novo valor",
+					"updateFailed": "Falha ao atualizar a variável de ambiente. Tente novamente."
 				}
 			},
 			"skills": {

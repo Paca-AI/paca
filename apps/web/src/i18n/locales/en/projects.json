@@ -302,6 +302,7 @@
 				"agentTypeProviderCLI": "Provider CLI",
 				"secretsTitle": "Enter after import",
 				"secretsHint": "These environment variables are not included in the bundle. Their names were imported with empty values; set them after import.",
+				"secretsWhere": "Open the agent to enter them: edit the server under MCP Servers, or the variable under Environment.",
 				"apply": "Apply",
 				"applying": "Applying…",
 				"applyFailed": "Import failed. Please try again.",
@@ -482,6 +483,8 @@
 				"activity": "Activity",
 				"git": "Git"
 			},
+			"edit": "Edit {{name}}",
+			"remove": "Remove {{name}}",
 			"globalRole": {
 				"title": "Global role",
 				"description": "What this agent may do at global scope, such as from the home and admin chat. What it may do inside a project comes from its role in that project.",
@@ -623,9 +626,30 @@
 					"argsHint": "(space-separated)",
 					"urlLabel": "URL",
 					"headersLabel": "Headers",
-					"headersHint": "(one per line, Name: value)",
+					"envLabel": "Environment variables",
 					"cancel": "Cancel",
 					"addServer": "Add server"
+				},
+				"editDialog": {
+					"title": "Edit MCP Server",
+					"description": "To change the name or the transport, add a new server instead.",
+					"argsHint": "(one per line)",
+					"reentryWarning": "Saved values are not passed on to a new URL, command or arguments. Each one must be entered again or removed.",
+					"reentryRefused": "The server was not saved. The URL, command or arguments changed, so every saved value must be entered again or removed.",
+					"updateFailed": "Failed to update the MCP server. Please try again."
+				},
+				"values": {
+					"name": "Name",
+					"value": "Value",
+					"valueOf": "Value of {{name}}",
+					"unchanged": "Unchanged",
+					"savedHint": "Saved values are never shown. Leave a field empty to keep what is saved. After a bundle import, the saved values are empty until you enter them.",
+					"pasteHint": "Values are not shown again after saving. You can paste several {{example}} lines into a name field.",
+					"addHeader": "Add header",
+					"removeRow": "Remove this row",
+					"incomplete": "Each new row needs a name and a value.",
+					"duplicate": "{{name}} is listed more than once.",
+					"invalidName": "A variable name has only letters, digits and underscores, and does not start with a digit."
 				},
 				"system": {
 					"title": "System MCP servers",
@@ -654,6 +678,12 @@
 					"keyReserved": "That key is reserved for the sandbox itself. Choose another.",
 					"addFailed": "Failed to add environment variable. Please try again.",
 					"redirectsApiKey": "This variable changes where the stored API key is sent. Set it before adding the key, or use the base URL instead."
+				},
+				"editDialog": {
+					"title": "Edit Environment Variable",
+					"description": "The saved value is never shown. Enter a new one to replace it.",
+					"valueLabel": "New value",
+					"updateFailed": "Failed to update the environment variable. Please try again."
 				}
 			},
 			"skills": {

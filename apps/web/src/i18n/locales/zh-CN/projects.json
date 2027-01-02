@@ -302,6 +302,7 @@
 				"agentTypeProviderCLI": "Provider CLI",
 				"secretsTitle": "导入后填写",
 				"secretsHint": "这些环境变量不在配置包中。导入时仅保留了变量名和空值；请在导入后设置它们的值。",
+				"secretsWhere": "打开智能体即可填写：在“MCP 服务器”中编辑服务器，或在“环境变量”中编辑变量。",
 				"apply": "应用",
 				"applying": "应用中…",
 				"applyFailed": "导入失败，请重试。",
@@ -482,6 +483,8 @@
 				"activity": "动态",
 				"git": "Git"
 			},
+			"edit": "编辑 {{name}}",
+			"remove": "移除 {{name}}",
 			"globalRole": {
 				"title": "全局角色",
 				"description": "决定此智能体在全局范围内可执行的操作，例如从首页和管理页面的聊天中。它在某个项目内可执行的操作取决于其在该项目中的角色。",
@@ -622,9 +625,30 @@
 					"argsHint": "（以空格分隔）",
 					"urlLabel": "URL",
 					"headersLabel": "请求头",
-					"headersHint": "（每行一个，名称: 值）",
+					"envLabel": "环境变量",
 					"cancel": "取消",
 					"addServer": "添加服务器"
+				},
+				"editDialog": {
+					"title": "编辑 MCP 服务器",
+					"description": "如需更改名称或传输方式，请添加新的服务器。",
+					"argsHint": "（每行一个）",
+					"reentryWarning": "已保存的值不会传给新的 URL、命令或参数。每个值都必须重新输入或移除。",
+					"reentryRefused": "服务器未保存。URL、命令或参数已更改，因此每个已保存的值都必须重新输入或移除。",
+					"updateFailed": "更新 MCP 服务器失败，请重试。"
+				},
+				"values": {
+					"name": "名称",
+					"value": "值",
+					"valueOf": "{{name}} 的值",
+					"unchanged": "未更改",
+					"savedHint": "已保存的值不会显示。留空即可保留已保存的内容。导入配置包后，在您填写之前，已保存的值为空。",
+					"pasteHint": "保存后不会再次显示这些值。您可以在名称字段中一次粘贴多行 {{example}}。",
+					"addHeader": "添加请求头",
+					"removeRow": "移除此行",
+					"incomplete": "每个新行都需要名称和值。",
+					"duplicate": "{{name}} 重复出现。",
+					"invalidName": "变量名只能包含字母、数字和下划线，且不能以数字开头。"
 				},
 				"system": {
 					"title": "系统 MCP 服务器",
@@ -653,6 +677,12 @@
 					"keyReserved": "该键已被沙箱本身保留，请选择其他键。",
 					"addFailed": "添加环境变量失败，请重试。",
 					"redirectsApiKey": "此变量会改变已保存的 API 密钥的发送地址。请在添加密钥之前设置它，或改用基础 URL。"
+				},
+				"editDialog": {
+					"title": "编辑环境变量",
+					"description": "已保存的值不会显示。输入新值即可替换。",
+					"valueLabel": "新值",
+					"updateFailed": "更新环境变量失败，请重试。"
 				}
 			},
 			"skills": {
