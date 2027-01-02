@@ -80,9 +80,16 @@ func TestExecutorMapsExitCodesAndErrors(t *testing.T) {
 			}
 			return commandExitError(atoi(command[len("exit "):]))
 		})
-		result := NewExecutor(runner).Execute(context.Background(), Hook{Command: test.command, OnError: test.policy}, Trigger{})
+		var reported *Result
+		exec := NewExecutorWithResult(runner, func(_ Hook, r Result) {
+			reported = &r
+		})
+		result := exec.Execute(context.Background(), Hook{Command: test.command, OnError: test.policy}, Trigger{})
 		if result.Decision != test.want {
 			t.Fatalf("command=%q policy=%s result=%+v", test.command, test.policy, result)
+		}
+		if reported == nil || reported.Decision != result.Decision || reported.ExitCode != result.ExitCode || reported.Error != result.Error {
+			t.Fatalf("command=%q policy=%s OnResult=%+v, want %+v", test.command, test.policy, reported, result)
 		}
 	}
 }

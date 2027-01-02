@@ -120,7 +120,7 @@ func (e Executor) Execute(ctx context.Context, hook Hook, trigger Trigger) Resul
 		result.Decision = DecisionBlock
 	default:
 		result.Error = fmt.Sprintf("hook exited with status %d", result.ExitCode)
-		return applyErrorPolicy(result, hook)
+		result = applyErrorPolicy(result, hook)
 	}
 	return result
 }

@@ -230,3 +230,41 @@ func TestPromptPermission_MatchesRawGooseToolName(t *testing.T) {
 		t.Fatalf("hook calls = %d, want raw toolName matcher to run once", len(triggers))
 	}
 }
+
+func TestSetHookResultSink_UpdatesGateExecutorSink(t *testing.T) {
+	var triggers []hooks.Trigger
+	var commands []string
+	runner := hookResultRunner(&triggers, &commands, testExitError(1), "boom")
+
+	client := NewClient("http://127.0.0.1", testSecret, nil)
+	client.SetPermissionGate(PermissionGate{
+		Executor: hooks.NewExecutor(runner),
+		Hooks: []hooks.Hook{{
+			ID:      "hook-sink",
+			Event:   hooks.EventToolCallBefore,
+			Matcher: "shell",
+			Command: "check-tool",
+			OnError: hooks.OnErrorClosed,
+			Enabled: true,
+		}},
+	})
+
+	var observed []hooks.Result
+	client.SetHookResultSink(func(_ hooks.Hook, result hooks.Result) {
+		observed = append(observed, result)
+	})
+
+	frame := rpcFrame{
+		Params: json.RawMessage(permissionParams(allowAndRejectOptions)),
+	}
+	outcome := client.permissionOutcome(context.Background(), frame, 1, 1, nil)
+	if got := outcome["outcome"].(map[string]any)["optionId"]; got != "reject-once" {
+		t.Fatalf("optionId = %v, want reject-once", got)
+	}
+	if len(observed) != 1 {
+		t.Fatalf("observed hook results = %d, want 1", len(observed))
+	}
+	if observed[0].Decision != hooks.DecisionBlock || observed[0].ExitCode != 1 {
+		t.Fatalf("observed result = %+v, want DecisionBlock with exit 1", observed[0])
+	}
+}

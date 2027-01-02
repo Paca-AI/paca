@@ -45,6 +45,7 @@ func (c *Client) SetHookResultSink(sink hooks.ResultSink) {
 		c.permissionGate = &PermissionGate{}
 	}
 	c.permissionGate.OnResult = sink
+	c.permissionGate.Executor.OnResult = sink
 }
 
 type permissionOption struct {
