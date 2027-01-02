@@ -612,12 +612,19 @@ func (r *AutomationRepository) UpdateNode(ctx context.Context, n *automationdom.
 
 // DeleteNode implements automationdom.Repository.DeleteNode. The pauses at the
 // node are deleted with it (ON DELETE CASCADE), and with them what would have
-// resumed those runs, so the runs that wait for nothing else end here.
+// resumed those runs. Each of them gets a failed step that says so, and ends
+// here unless another branch of it is still paused.
 func (r *AutomationRepository) DeleteNode(ctx context.Context, id uuid.UUID) error {
 	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
-		// Keeps a walk from pausing at the node between the two statements below.
-		if _, err := tx.ExecContext(ctx, `SELECT 1 FROM automation_nodes WHERE id = $1 FOR UPDATE`, id.String()); err != nil {
-			return err
+		// One deletion at a time per automation: two of them reach the same runs.
+		// The node's own lock keeps a walk from pausing at it from here on.
+		for _, lock := range []string{
+			`SELECT 1 FROM automations WHERE id = (SELECT automation_id FROM automation_nodes WHERE id = $1) FOR NO KEY UPDATE`,
+			`SELECT 1 FROM automation_nodes WHERE id = $1 FOR UPDATE`,
+		} {
+			if _, err := tx.ExecContext(ctx, lock, id.String()); err != nil {
+				return err
+			}
 		}
 		var runIDs []string
 		if err := tx.SelectContext(ctx, &runIDs, `
@@ -629,45 +636,62 @@ func (r *AutomationRepository) DeleteNode(ctx context.Context, id uuid.UUID) err
 		if _, err := tx.ExecContext(ctx, `DELETE FROM automation_nodes WHERE id = $1`, id.String()); err != nil {
 			return err
 		}
-		if len(runIDs) == 0 {
-			return nil
-		}
-		_, err := endOrphanedRuns(ctx, tx, "the step this run was paused at was removed from the automation",
-			`r.id = ANY($2::uuid[])`, runIDs)
-		return err
+		return failRuns(ctx, tx, runIDs, "the step this run was paused at was removed from the automation")
 	})
 }
 
-// endOrphanedRuns ends, as failed, the runs matching where that are marked
-// running although no pause is left that would resume them. The reason goes on
-// a step at their trigger, the one node that a run is sure to still have. where
-// is a condition on automation_runs r whose argument is $2.
-func endOrphanedRuns(ctx context.Context, ex sqlx.ExecerContext, reason, where string, arg any) (int, error) {
-	res, err := ex.ExecContext(ctx, `
-		WITH ended AS (
-			UPDATE automation_runs r SET status = 'failed', finished_at = NOW()
-			WHERE r.status = 'running' AND `+where+`
-			  AND NOT EXISTS (SELECT 1 FROM automation_pending_delays d WHERE d.run_id = r.id)
-			  AND NOT EXISTS (SELECT 1 FROM automation_pending_agent_waits w WHERE w.run_id = r.id)
-			RETURNING r.id, r.trigger_node_id
-		)
+// waitsForNothing is true for an automation_runs r that no pause will resume.
+const waitsForNothing = `NOT EXISTS (SELECT 1 FROM automation_pending_delays d WHERE d.run_id = r.id)
+	AND NOT EXISTS (SELECT 1 FROM automation_pending_agent_waits w WHERE w.run_id = r.id)`
+
+// failRuns adds a failed step with the reason to the given runs, and ends those
+// that wait for nothing. The step is at the run's trigger, the one node that a
+// run is sure to still have. The caller holds the lock of their automations.
+func failRuns(ctx context.Context, tx *sqlx.Tx, runIDs []string, reason string) error {
+	if len(runIDs) == 0 {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO automation_run_steps (run_id, node_id, status, error)
-		SELECT id, trigger_node_id, 'failed', $1 FROM ended`, reason, arg)
+		SELECT id, trigger_node_id, 'failed', $2 FROM automation_runs
+		WHERE id = ANY($1::uuid[]) AND status = 'running'`, runIDs, reason); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `
+		UPDATE automation_runs r SET status = 'failed', finished_at = NOW()
+		WHERE r.id = ANY($1::uuid[]) AND r.status = 'running' AND `+waitsForNothing, runIDs)
+	return err
+}
+
+// ListUnattendedRuns returns the runs that are marked running and wait for
+// nothing: a walk is under way, or nothing will ever go on with them.
+func (r *AutomationRepository) ListUnattendedRuns(ctx context.Context) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	err := r.db.SelectContext(ctx, &ids, `SELECT r.id FROM automation_runs r WHERE r.status = 'running' AND `+waitsForNothing)
+	return ids, err
+}
+
+// EndAbandonedRuns ends those of the given runs that still wait for nothing and
+// took no step since then, and returns how many. Such a run lost its walk (the
+// server stopped in the middle of it) or the pause that would have resumed it.
+func (r *AutomationRepository) EndAbandonedRuns(ctx context.Context, runIDs []uuid.UUID, since time.Time) (int, error) {
+	var abandoned []string
+	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		// The same lock as DeleteNode's. An automation that is being changed has
+		// its runs looked at again another time.
+		if err := tx.SelectContext(ctx, &abandoned, `
+			SELECT r.id FROM automation_runs r JOIN automations a ON a.id = r.automation_id
+			WHERE r.id = ANY($1::uuid[]) AND r.status = 'running' AND `+waitsForNothing+`
+			  AND NOT EXISTS (SELECT 1 FROM automation_run_steps s WHERE s.run_id = r.id AND s.executed_at >= $2)
+			FOR NO KEY UPDATE OF a SKIP LOCKED`, uuidStrings(runIDs), since); err != nil {
+			return err
+		}
+		return failRuns(ctx, tx, abandoned, "this run was interrupted and cannot continue")
+	})
 	if err != nil {
 		return 0, err
 	}
-	n, err := res.RowsAffected()
-	return int(n), err
-}
-
-// EndOrphanedRuns ends every run that is marked running, waits for nothing and
-// has done nothing since idleSince, and returns how many there were. Such a run
-// lost its walk (the server stopped in the middle of it) or the pause that
-// would have resumed it. idleSince has to be longer ago than any single step
-// takes, because a walk that is under way waits for nothing either.
-func (r *AutomationRepository) EndOrphanedRuns(ctx context.Context, idleSince time.Time) (int, error) {
-	return endOrphanedRuns(ctx, r.db, "this run was interrupted and cannot continue", `r.started_at < $2
-			  AND NOT EXISTS (SELECT 1 FROM automation_run_steps s WHERE s.run_id = r.id AND s.executed_at >= $2)`, idleSince)
+	return len(abandoned), nil
 }
 
 // --- Edges ------------------------------------------------------------------

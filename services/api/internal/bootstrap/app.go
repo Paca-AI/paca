@@ -375,7 +375,7 @@ func New(cfg *config.Config) (*App, error) {
 		automationRunPurger = worker.NewAutomationRunPurger(redisClient, rawAutomationRepo, time.Duration(days)*24*time.Hour, log)
 	}
 	cronScheduler := worker.NewCronScheduler(redisClient, automationConsumer, log)
-	waitScheduler := worker.NewWaitScheduler(redisClient, automationConsumer, log).WithOrphanedRuns(rawAutomationRepo)
+	waitScheduler := worker.NewWaitScheduler(redisClient, automationConsumer, log).WithAbandonedRuns(rawAutomationRepo)
 	changeReconciler := newChangeReconciler(db, publisher, taskRepo, sprintRepo, log)
 	// Fills the content hash on documents written before the column existed.
 	docHashBackfill := worker.NewDocHashBackfill(docRepo, log)

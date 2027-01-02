@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"testing"
 	"time"
@@ -255,12 +256,18 @@ func (fx *pausedRunFx) run(t *testing.T, status string, started, lastStep time.D
 
 func (fx *pausedRunFx) pauseAt(t *testing.T, runID, nodeID uuid.UUID) {
 	t.Helper()
-	if err := fx.repo.CreatePendingDelay(context.Background(), &automationdom.PendingDelay{
-		ID: uuid.New(), RunID: runID, NodeID: nodeID, AutomationID: fx.autoID, ProjectID: fx.p,
-		ResumeAt: time.Now().Add(time.Hour), CreatedAt: time.Now(),
-	}); err != nil {
-		t.Fatal(err)
-	}
+	pgExec(t, fx.db, `INSERT INTO automation_pending_delays (run_id, node_id, automation_id, project_id, resume_at)
+		VALUES ($1,$2,$3,$4, NOW() + INTERVAL '1 hour')`, runID, nodeID, fx.autoID, fx.p)
+}
+
+// pauseAtAgent pauses the run until an agent's conversation is over.
+func (fx *pausedRunFx) pauseAtAgent(t *testing.T, runID, nodeID uuid.UUID) {
+	t.Helper()
+	conv := uuid.New()
+	pgExec(t, fx.db, `INSERT INTO agent_conversations (id, agent_id, project_id, trigger_type) VALUES ($1,$2,$3,'automation_message')`,
+		conv, fx.fx.agent(&fx.p, false), fx.p)
+	pgExec(t, fx.db, `INSERT INTO automation_pending_agent_waits (run_id, node_id, automation_id, conversation_id, project_id)
+		VALUES ($1,$2,$3,$4,$5)`, runID, nodeID, fx.autoID, conv, fx.p)
 }
 
 // state is the run's status and the errors of its failed steps.
@@ -286,32 +293,37 @@ func (fx *pausedRunFx) state(t *testing.T, runID uuid.UUID) string {
 	return state
 }
 
+const stepRemoved = "the step this run was paused at was removed from the automation"
+
 // Deleting a step deletes the pauses at it, and with them what would have
 // resumed those runs: they stayed "running" for ever, and the retention never
 // removes a running one.
 func TestDeleteNode_EndsTheRunsPausedAtIt(t *testing.T) {
 	fx := newPausedRunFx(t)
 	otherWait := fx.node(t)
-	here := fx.run(t, "running", time.Minute, time.Minute)
+	run := func() uuid.UUID { return fx.run(t, "running", time.Minute, time.Minute) }
+	here, atAgent, twoBranches, elsewhere, walking := run(), run(), run(), run(), run()
 	fx.pauseAt(t, here, fx.waitNode)
-	both := fx.run(t, "running", time.Minute, time.Minute)
-	fx.pauseAt(t, both, fx.waitNode)
-	fx.pauseAt(t, both, otherWait)
-	elsewhere := fx.run(t, "running", time.Minute, time.Minute)
+	fx.pauseAtAgent(t, atAgent, fx.waitNode)
+	fx.pauseAt(t, twoBranches, fx.waitNode)
+	fx.pauseAtAgent(t, twoBranches, otherWait)
 	fx.pauseAt(t, elsewhere, otherWait)
-	walking := fx.run(t, "running", time.Minute, time.Minute)
 
 	if err := fx.repo.DeleteNode(context.Background(), fx.waitNode); err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[uuid.UUID]string{
-		here:      "failed: the step this run was paused at was removed from the automation",
-		both:      "running", // its other branch still resumes it
-		elsewhere: "running",
-		walking:   "running", // under way, not paused
+	for name, tc := range map[string]struct {
+		run  uuid.UUID
+		want string
+	}{
+		"paused at the step":        {here, "failed: " + stepRemoved},
+		"paused at an agent there":  {atAgent, "failed: " + stepRemoved},
+		"another branch paused too": {twoBranches, "running: " + stepRemoved}, // that branch goes on
+		"paused at another step":    {elsewhere, "running"},
+		"under way, and not paused": {walking, "running"},
 	} {
-		if got := fx.state(t, name); got != want {
-			t.Errorf("state = %q, want %q", got, want)
+		if got := fx.state(t, tc.run); got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
 		}
 	}
 	if _, err := fx.repo.FindNodeByID(context.Background(), fx.waitNode); !errors.Is(err, automationdom.ErrNodeNotFound) {
@@ -319,31 +331,123 @@ func TestDeleteNode_EndsTheRunsPausedAtIt(t *testing.T) {
 	}
 }
 
-func TestEndOrphanedRuns_EndsOnlyIdleRunsThatWaitForNothing(t *testing.T) {
+// A walk can be storing its pause at the step that is deleted.
+func TestDeleteNode_EndsARunThatPausesAtItMeanwhile(t *testing.T) {
 	fx := newPausedRunFx(t)
-	orphan := fx.run(t, "running", 5*time.Hour, 3*time.Hour)
-	busy := fx.run(t, "running", 5*time.Hour, time.Minute)
-	fresh := fx.run(t, "running", time.Minute, 3*time.Hour)
-	paused := fx.run(t, "running", 5*time.Hour, 3*time.Hour)
-	fx.pauseAt(t, paused, fx.waitNode)
+	run := fx.run(t, "running", time.Minute, time.Minute)
+	tx := fx.db.MustBegin()
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(`INSERT INTO automation_pending_delays (run_id, node_id, automation_id, project_id, resume_at)
+		VALUES ($1,$2,$3,$4, NOW())`, run, fx.waitNode, fx.autoID, fx.p); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- fx.repo.DeleteNode(context.Background(), fx.waitNode) }()
+	select {
+	case err := <-done:
+		t.Fatalf("did not wait for the pause to be stored: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got, want := fx.state(t, run), "failed: "+stepRemoved; got != want {
+		t.Errorf("state = %q, want %q", got, want)
+	}
+}
+
+// Two deletions in one automation reach the same runs: without a common lock
+// they deadlocked, or each left the run to the pause that the other deleted.
+func TestDeleteNode_TwoAtOnce(t *testing.T) {
+	fx := newPausedRunFx(t)
+	deleteBoth := func(a, b uuid.UUID) {
+		t.Helper()
+		errs := make(chan error, 2)
+		for _, id := range []uuid.UUID{a, b} {
+			go func() { errs <- fx.repo.DeleteNode(context.Background(), id) }()
+		}
+		for range 2 {
+			if err := <-errs; err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for range 15 {
+		first, second := fx.node(t), fx.node(t)
+		run := fx.run(t, "running", time.Minute, time.Minute)
+		fx.pauseAt(t, run, first)
+		fx.pauseAt(t, run, second)
+		deleteBoth(first, second)
+		if got, want := fx.state(t, run), "failed: "+stepRemoved+": "+stepRemoved; got != want {
+			t.Fatalf("both pauses deleted: %q, want %q", got, want)
+		}
+
+		// The trigger takes its runs with it.
+		trigger, wait := uuid.New(), fx.node(t)
+		pgExec(t, fx.db, `INSERT INTO automation_nodes (id, automation_id, kind, type, config) VALUES ($1,$2,'trigger','cron','{}')`, trigger, fx.autoID)
+		run = fx.run(t, "running", time.Minute, time.Minute)
+		pgExec(t, fx.db, `UPDATE automation_runs SET trigger_node_id = $2 WHERE id = $1`, run, trigger)
+		fx.pauseAt(t, run, wait)
+		deleteBoth(wait, trigger)
+	}
+}
+
+func TestEndAbandonedRuns_EndsOnlyRunsThatWaitForNothingAndStoodStill(t *testing.T) {
+	fx := newPausedRunFx(t)
+	ctx := context.Background()
+	lookedAt := time.Now().Add(-time.Hour)
+	abandoned := fx.run(t, "running", 5*time.Hour, 3*time.Hour)
+	walked := fx.run(t, "running", 5*time.Hour, time.Minute)
+	waiting := fx.run(t, "running", 5*time.Hour, 3*time.Hour)
+	fx.pauseAt(t, waiting, fx.waitNode)
+	atAgent := fx.run(t, "running", 5*time.Hour, 3*time.Hour)
+	fx.pauseAtAgent(t, atAgent, fx.waitNode)
 	done := fx.run(t, "completed", 5*time.Hour, 3*time.Hour)
 
-	idleSince := time.Now().Add(-time.Hour)
-	if n, err := fx.repo.EndOrphanedRuns(context.Background(), idleSince); err != nil || n != 1 {
+	unattended, err := fx.repo.ListUnattendedRuns(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		run  uuid.UUID
+		want bool
+	}{"abandoned": {abandoned, true}, "walked": {walked, true}, "waiting": {waiting, false}, "at an agent": {atAgent, false}, "done": {done, false}} {
+		if got := slices.Contains(unattended, tc.run); got != tc.want {
+			t.Errorf("%s run listed: %v, want %v", name, got, tc.want)
+		}
+	}
+
+	// All of them, as if each had waited for nothing at the last look. Another
+	// automation that is being changed must not hold this up.
+	all := []uuid.UUID{abandoned, walked, waiting, atAgent, done}
+	tx := fx.db.MustBegin()
+	if _, err := tx.Exec(`SELECT 1 FROM automations WHERE id = $1 FOR NO KEY UPDATE`, fx.autoID); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := fx.repo.EndAbandonedRuns(ctx, all, lookedAt); err != nil || n != 0 {
+		t.Fatalf("while the automation is being changed: ended %d, err %v; want none", n, err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := fx.repo.EndAbandonedRuns(ctx, all, lookedAt); err != nil || n != 1 {
 		t.Fatalf("ended %d runs, err %v; want 1", n, err)
 	}
-	if got, want := fx.state(t, orphan), "failed: this run was interrupted and cannot continue"; got != want {
-		t.Errorf("orphaned run = %q, want %q", got, want)
+	if got, want := fx.state(t, abandoned), "failed: this run was interrupted and cannot continue"; got != want {
+		t.Errorf("abandoned run = %q, want %q", got, want)
 	}
-	for name, id := range map[string]uuid.UUID{"busy": busy, "fresh": fresh, "paused": paused} {
+	for name, id := range map[string]uuid.UUID{"walked": walked, "waiting": waiting, "at an agent": atAgent} {
 		if got := fx.state(t, id); got != "running" {
 			t.Errorf("%s run = %q, want running", name, got)
 		}
 	}
-	if run, err := fx.repo.FindRunByID(context.Background(), done); err != nil || run.Status != automationdom.RunStatusCompleted {
+	if run, err := fx.repo.FindRunByID(ctx, done); err != nil || run.Status != automationdom.RunStatusCompleted {
 		t.Errorf("completed run = %+v, err %v", run, err)
 	}
-	if n, err := fx.repo.EndOrphanedRuns(context.Background(), idleSince); err != nil || n != 0 {
+	if n, err := fx.repo.EndAbandonedRuns(ctx, all, lookedAt); err != nil || n != 0 {
 		t.Fatalf("second time: ended %d runs, err %v; want none", n, err)
 	}
 }

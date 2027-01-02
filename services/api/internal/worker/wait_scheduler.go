@@ -17,18 +17,17 @@ const (
 	// of minutes, and a full minute of imprecision on top of that would be
 	// visibly wrong.
 	waitSchedulerInterval = 15 * time.Second
-	// orphanedRunInterval is how often runs that nothing will resume are
-	// looked for, and orphanedRunIdle how long a run must have done nothing to
-	// count as one. A walk that is under way waits for nothing either, so the
-	// latter is far longer than any single step may take.
-	orphanedRunInterval = time.Hour
-	orphanedRunIdle     = time.Hour
+	// abandonedRunInterval is the time between two looks at the runs that wait
+	// for nothing. One that took no step from one look to the next is abandoned,
+	// so it has to be far longer than any single step may take.
+	abandonedRunInterval = time.Hour
 )
 
-// OrphanedRunEnder ends the runs that are marked running although nothing will
-// resume them, if they have done nothing since idleSince.
-type OrphanedRunEnder interface {
-	EndOrphanedRuns(ctx context.Context, idleSince time.Time) (int, error)
+// AbandonedRunEnder finds the running runs that no pause will resume, and ends
+// those of them that took no step since a moment.
+type AbandonedRunEnder interface {
+	ListUnattendedRuns(ctx context.Context) ([]uuid.UUID, error)
+	EndAbandonedRuns(ctx context.Context, runIDs []uuid.UUID, since time.Time) (int, error)
 }
 
 // releaseLockScript deletes leaderKey only if it still holds this holder's
@@ -86,8 +85,9 @@ type WaitScheduler struct {
 	stopCh    chan struct{}
 	doneCh    chan struct{}
 
-	orphans     OrphanedRunEnder // nil: orphaned runs are left alone
-	orphansNext time.Time
+	runs       AbandonedRunEnder // nil: abandoned runs are left alone
+	unattended []uuid.UUID       // the runs that waited for nothing at lookedAt
+	lookedAt   time.Time
 }
 
 // NewWaitScheduler creates a scheduler that resumes due delays through
@@ -119,10 +119,10 @@ func (s *WaitScheduler) WithLeaderKey(key string) *WaitScheduler {
 	return s
 }
 
-// WithOrphanedRuns makes the scheduler also end, once an hour, the runs that
-// have nothing left to wait for.
-func (s *WaitScheduler) WithOrphanedRuns(ender OrphanedRunEnder) *WaitScheduler {
-	s.orphans = ender
+// WithAbandonedRuns makes the scheduler also end the runs that were
+// interrupted and have nothing left that would go on with them.
+func (s *WaitScheduler) WithAbandonedRuns(runs AbandonedRunEnder) *WaitScheduler {
+	s.runs = runs
 	return s
 }
 
@@ -201,7 +201,7 @@ func (s *WaitScheduler) tick(ctx context.Context) {
 		return
 	}
 	defer s.releaseLock(ctx, token)
-	s.endOrphanedRuns(ctx, time.Now())
+	s.endAbandonedRuns(ctx, time.Now())
 
 	delays, err := s.consumer.repo.ListDueDelays(ctx)
 	if err != nil {
@@ -238,15 +238,24 @@ func (s *WaitScheduler) tick(ctx context.Context) {
 	}
 }
 
-func (s *WaitScheduler) endOrphanedRuns(ctx context.Context, now time.Time) {
-	if s.orphans == nil || now.Before(s.orphansNext) {
+// endAbandonedRuns ends the runs that waited for nothing at the last look and
+// took no step since. A walk that was under way then has recorded one by now,
+// and so has one that paused and was resumed in between.
+func (s *WaitScheduler) endAbandonedRuns(ctx context.Context, now time.Time) {
+	if s.runs == nil || now.Before(s.lookedAt.Add(abandonedRunInterval)) {
 		return
 	}
-	s.orphansNext = now.Add(orphanedRunInterval)
-	n, err := s.orphans.EndOrphanedRuns(ctx, now.Add(-orphanedRunIdle))
-	if err != nil {
-		s.log.Error("wait scheduler: end orphaned runs", "err", err)
-	} else if n > 0 {
-		s.log.Info("wait scheduler: ended orphaned runs", "count", n)
+	if len(s.unattended) > 0 {
+		n, err := s.runs.EndAbandonedRuns(ctx, s.unattended, s.lookedAt)
+		if err != nil {
+			s.log.Error("wait scheduler: end abandoned runs", "err", err)
+		} else if n > 0 {
+			s.log.Info("wait scheduler: ended abandoned runs", "count", n)
+		}
 	}
+	var err error
+	if s.unattended, err = s.runs.ListUnattendedRuns(ctx); err != nil {
+		s.log.Error("wait scheduler: list unattended runs", "err", err)
+	}
+	s.lookedAt = now
 }
