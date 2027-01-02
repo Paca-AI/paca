@@ -200,6 +200,138 @@ func TestInterruptResolvesSharedTaskSession(t *testing.T) {
 	}
 }
 
+// TestInterruptIgnoresInactiveSiblingOnSharedTaskSession proves that under a
+// shared session scope (ScopeTask), interrupting an inactive or busy-rejected
+// sibling conversation must not cancel, pause, or tear down another
+// conversation's active turn on the same task session.
+func TestInterruptIgnoresInactiveSiblingOnSharedTaskSession(t *testing.T) {
+	r, _ := newTestRunner(t)
+	turnCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	interruptCh := make(chan struct{})
+	permCh := make(chan string, 1)
+
+	state := &conversationState{
+		chunks:                newChunkBuffer(),
+		key:                   "task:T1",
+		turnRunning:           true,
+		currentConversationID: "conv-2",
+		currentProjectID:      "proj-1",
+		turnCancel:            cancel,
+		turnDone:              make(chan struct{}),
+		turnInterruptCh:       interruptCh,
+		permissions: map[string]*pendingPermission{
+			"req-1": {conversationID: "conv-2", projectID: "proj-1", answer: permCh},
+		},
+	}
+	r.mu.Lock()
+	r.conversations["task:T1"] = state
+	r.convIndex["conv-1"] = "task:T1"
+	r.convIndex["conv-2"] = "task:T1"
+	r.mu.Unlock()
+
+	r.Interrupt("conv-1", true)
+	r.Interrupt("conv-1", false)
+
+	state.mu.Lock()
+	finishRequested := state.finishRequested
+	permCount := len(state.permissions)
+	state.mu.Unlock()
+
+	if finishRequested {
+		t.Fatal("sibling interrupt mutated finishRequested on active conv-2 turn")
+	}
+	if turnCtx.Err() != nil {
+		t.Fatalf("sibling interrupt cancelled active conv-2 context: %v", turnCtx.Err())
+	}
+	select {
+	case <-interruptCh:
+		t.Fatal("sibling interrupt closed active conv-2 turnInterruptCh")
+	default:
+	}
+	if permCount != 1 {
+		t.Fatalf("sibling interrupt cancelled active conv-2 permissions: remaining = %d", permCount)
+	}
+
+	// Interrupting the actually active conversation still works.
+	r.Interrupt("conv-2", true)
+	state.mu.Lock()
+	activeFinishRequested := state.finishRequested
+	state.mu.Unlock()
+	if !activeFinishRequested {
+		t.Fatal("expected active conv-2 pause interrupt to set finishRequested")
+	}
+	if turnCtx.Err() == nil {
+		t.Fatal("expected active conv-2 interrupt to cancel turn context")
+	}
+	select {
+	case <-interruptCh:
+	default:
+		t.Fatal("expected active conv-2 interrupt to close turnInterruptCh")
+	}
+
+	if testing.Short() {
+		return
+	}
+	setFakeAgentEnv(t, "cancel")
+
+	liveRunner, sent := newTestRunner(t)
+	liveRunner.mu.Lock()
+	liveRunner.conversations["task:T2"] = &conversationState{
+		chunks:      newChunkBuffer(),
+		acpProvider: "custom",
+		command:     []string{os.Args[0]},
+	}
+	// conv-old previously ran (or was rejected as busy) on task:T2.
+	liveRunner.convIndex["conv-old"] = "task:T2"
+	liveRunner.mu.Unlock()
+
+	liveRunner.StartTurn(context.Background(), map[string]any{
+		"conversation_id": "conv-live",
+		"project_id":      "proj-1",
+		"task_id":         "T2",
+		"message":         "work",
+	})
+	waitForEventType(t, sent, "user_message")
+
+	// Stale sibling interrupt must leave conv-live's active ACP session running.
+	liveRunner.Interrupt("conv-old", true)
+	time.Sleep(50 * time.Millisecond)
+
+	liveRunner.mu.Lock()
+	liveState := liveRunner.conversations["task:T2"]
+	liveRunner.mu.Unlock()
+	liveState.mu.Lock()
+	stillRunning := liveState.turnRunning
+	liveFinishRequested := liveState.finishRequested
+	liveState.mu.Unlock()
+	if !stillRunning {
+		t.Fatal("stale sibling interrupt stopped conv-live's active ACP turn")
+	}
+	if liveFinishRequested {
+		t.Fatal("stale sibling pause interrupt set finishRequested on conv-live")
+	}
+
+	// Now interrupt the actual active conversation so the subprocess exits cleanly.
+	liveRunner.Interrupt("conv-live", false)
+	deadline := time.Now().Add(testTimeout)
+	for time.Now().Before(deadline) {
+		liveState.mu.Lock()
+		running := liveState.turnRunning
+		liveState.mu.Unlock()
+		if !running {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	liveState.mu.Lock()
+	client := liveState.client
+	liveState.mu.Unlock()
+	if client != nil {
+		_ = client.Close()
+	}
+}
+
 // TestEvictIdleReclaimsAndCleansIndex proves the sweeper removes a session
 // idle past the timeout and forgets every convIndex entry pointing at it,
 // while leaving a recently-active session (and a running one) untouched.
