@@ -25,6 +25,7 @@ import type {
 import { apiPath } from "../utils/api-path.js";
 import { formatApiRequestError, markdownToBlocknote } from "../utils/index.js";
 import { authHeader } from "./auth-header.js";
+import { linkProjectMentions } from "./link-mentions.js";
 import {
 	LIST_PAGE_SIZE,
 	type Page,
@@ -353,10 +354,24 @@ export class PacaAPIClient {
 		);
 	}
 
+	/** A task's Markdown description as the blocks to store, mentions included. */
+	private async descriptionBlocks(
+		projectId: string,
+		description: string | null | undefined,
+	): Promise<any[] | null> {
+		if (!description) return null;
+		return linkProjectMentions(
+			(path) => this.get(path),
+			projectId,
+			markdownToBlocknote(description),
+		);
+	}
+
 	async createTask(input: CreateTaskInput): Promise<Task> {
-		const descriptionBlocks = input.description
-			? markdownToBlocknote(input.description)
-			: null;
+		const descriptionBlocks = await this.descriptionBlocks(
+			input.project_id,
+			input.description,
+		);
 
 		const body: any = {
 			project_id: input.project_id,
@@ -393,9 +408,10 @@ export class PacaAPIClient {
 
 		if (input.title !== undefined) body.title = input.title;
 		if (input.description !== undefined) {
-			body.description = input.description
-				? markdownToBlocknote(input.description)
-				: null;
+			body.description = await this.descriptionBlocks(
+				projectId,
+				input.description,
+			);
 		}
 		if (input.status_id !== undefined) body.status_id = input.status_id;
 		if (input.task_type_id !== undefined)

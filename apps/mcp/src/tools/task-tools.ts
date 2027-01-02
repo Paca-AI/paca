@@ -1,8 +1,8 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
-	PacaAPIError,
 	type PacaAPIClient,
+	PacaAPIError,
 	type PacaAPITaskExtendedClient,
 	type PacaAPIViewsClient,
 } from "../api/index.js";
@@ -293,7 +293,8 @@ export function getTaskTools(): Tool[] {
 					description: {
 						type: "string",
 						description:
-							"The description of the task (will be converted from markdown to BlockNote format)",
+							"The description of the task (will be converted from markdown to BlockNote format). " +
+							"A project member @-mentioned by username (e.g. '@alice') is notified. Mentioning an agent here does not start it; use a comment or the assignee for that.",
 					},
 					statusId: {
 						type: "string",
@@ -377,7 +378,8 @@ export function getTaskTools(): Tool[] {
 					description: {
 						type: "string",
 						description:
-							"The new description of the task (will be converted from markdown to BlockNote format)",
+							"The new description of the task (will be converted from markdown to BlockNote format). " +
+							"Keep '@Name (id: <uuid>)' as get_task returned it, so that it stays a mention. People the description did not mention before, by '@username' or in that form, are notified.",
 					},
 					statusId: {
 						type: "string",

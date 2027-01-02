@@ -9,10 +9,11 @@ import (
 )
 
 // newlyMentionedUserIDs returns the deduplicated set of user IDs @mentioned
-// in newContent that were not already mentioned in oldContent — used by
-// TaskHandler.UpdateTask and DocumentHandler.UpdateDocument so editing
+// in newContent that were not already mentioned in oldContent, so editing
 // content that already mentions someone doesn't re-notify them on every
-// save, only the first time they're added.
+// save, only the first time they're added. That makes the first save matter:
+// a new task or document (oldContent nil) must notify too, or the people it
+// mentions are never told.
 func newlyMentionedUserIDs(oldContent, newContent json.RawMessage) []uuid.UUID {
 	oldMentions := mentionpkg.ExtractTeamMentionsFromBlocks(oldContent)
 	oldSet := make(map[string]bool, len(oldMentions))

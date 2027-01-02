@@ -218,13 +218,15 @@ func (h *DocumentHandler) authorizeDocWrite(ctx context.Context, p iam.Principal
 }
 
 // recordDocCreated records the doc.created activity of a new document, with
-// the write's note, client label and task reference.
+// the write's note, client label and task reference, and notifies the people
+// @mentioned in it.
 func (h *DocumentHandler) recordDocCreated(ctx context.Context, projectID uuid.UUID, d *docdom.Document, actor uuid.UUID, note dto.WriteNote) {
 	content, _ := json.Marshal(activityContent(note, "title", d.Title))
 	_ = h.activitySvc.RecordActivity(ctx, docdom.RecordActivityInput{
 		DocumentID: d.ID, ProjectID: projectID, ActorID: &actor,
 		ActivityType: docdom.ActivityTypeDocCreated, Content: content,
 	})
+	h.notifyDocMentions(ctx, nil, d.Content, projectID, d.ID, actor)
 }
 
 // recordDocUpdate records the doc.updated activity of a write, with its note,
@@ -239,10 +241,19 @@ func (h *DocumentHandler) recordDocUpdate(ctx context.Context, projectID uuid.UU
 			ActivityType: docdom.ActivityTypeDocUpdated, Content: content,
 		})
 	}
-	if h.notificationSvc != nil && change.Content && newContent != nil {
-		for _, mentionedID := range newlyMentionedUserIDs(oldDoc.Content, newContent) {
-			h.notificationSvc.NotifyDocMentioned(ctx, mentionedID, actor, projectID, d.ID)
-		}
+	if change.Content && newContent != nil {
+		h.notifyDocMentions(ctx, oldDoc.Content, newContent, projectID, d.ID, actor)
+	}
+}
+
+// notifyDocMentions notifies each user @mentioned in newContent who was not in
+// oldContent, which is nil for a new document.
+func (h *DocumentHandler) notifyDocMentions(ctx context.Context, oldContent, newContent json.RawMessage, projectID, docID, actor uuid.UUID) {
+	if h.notificationSvc == nil {
+		return
+	}
+	for _, mentionedID := range newlyMentionedUserIDs(oldContent, newContent) {
+		h.notificationSvc.NotifyDocMentioned(ctx, mentionedID, actor, projectID, docID)
 	}
 }
 

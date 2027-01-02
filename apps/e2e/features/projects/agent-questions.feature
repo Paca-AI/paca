@@ -8,8 +8,8 @@ Feature: Agent questions and mentions
   card and posts the answer as a reply that @-mentions the asking member, which
   is what wakes an agent. Plain-text @mentions in task and document comments
   (what agents write) are turned into real mention badges by the API, and a
-  person mentioned in a document comment gets an in-app notification that
-  opens the document.
+  person mentioned in a document comment, or in a task or document when it is
+  created, gets an in-app notification that opens it.
 
   The e2e stack has no LLM credentials, so the agent side is simulated: the
   question comments are posted over the API (as the admin, so the answer's
@@ -55,6 +55,22 @@ Feature: Agent questions and mentions
       And the member signs in and opens the notification bell
       Then it should say "mentioned you in document <title>"
       And clicking it should open the document
+
+  @authenticated
+  Rule: A person mentioned in a new task or document is notified
+
+    Scenario Outline: The mentioned member sees a notification that opens the new item
+      Given a project member "E2E_AQ_MEMBER_..."
+      When the admin creates a <item> whose text mentions "@E2E_AQ_MEMBER_..." over the API
+      And the member signs in and opens the notification bell
+      Then it should say once "<message>"
+      And clicking it should open the new item
+
+      Examples:
+        | item                     | message                              |
+        | task                     | mentioned you in #1 — <title>        |
+        | document                 | mentioned you in document <title>    |
+        | document written by path | mentioned you in document <title>    |
 
   @authenticated
   Rule: A question in a comment is shown as a card
