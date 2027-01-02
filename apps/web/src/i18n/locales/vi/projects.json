@@ -2937,6 +2937,23 @@
 			"cancel": "Hủy",
 			"create": "Tạo"
 		},
+		"importN8n": {
+			"button": "Nhập từ n8n",
+			"title": "Nhập quy trình n8n",
+			"description": "Chuyển một quy trình đã xuất từ n8n thành quy trình tự động. Không có gì trong tệp được chạy và thông tin xác thực không được nhập.",
+			"fileLabel": "Tệp quy trình n8n",
+			"fileHint": "Tệp JSON xuất từ n8n, tối đa 1 MB.",
+			"nameLabel": "Tên quy trình tự động",
+			"nameConflict": "Đã có quy trình tự động tên “{{name}}”. Hãy nhập tên khác.",
+			"ready": "Sẵn sàng nhập. Quy trình tự động được tạo ở trạng thái không hoạt động.",
+			"blocked": "Không thể nhập quy trình này cho đến khi các phần không được hỗ trợ bên dưới được thay đổi trong n8n.",
+			"stepsTitle": "Các bước",
+			"notSupported": "Không hỗ trợ",
+			"unsupportedTitle": "Không được hỗ trợ trong Paca",
+			"warningsTitle": "Kiểm tra trước khi kích hoạt",
+			"secretsHint": "Các giá trị này đã bị bỏ qua. Hãy nhập chúng vào quy trình tự động trước khi kích hoạt.",
+			"importedTitle": "Đã nhập quy trình"
+		},
 		"deleteDialog": {
 			"title": "Xóa tự động hóa",
 			"body": "Bạn có chắc muốn xóa \"{{name}}\" không? Hành động này không thể hoàn tác.",

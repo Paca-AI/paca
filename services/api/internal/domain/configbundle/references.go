@@ -80,7 +80,7 @@ func DecodeJSONConfig(raw []byte) (map[string]any, error) {
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return map[string]any{}, nil
 	}
-	value, err := decodeStrictJSON(raw)
+	value, err := DecodeStrictJSON(raw)
 	if err != nil {
 		return nil, err
 	}

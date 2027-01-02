@@ -2940,6 +2940,23 @@
 			"cancel": "Annuler",
 			"create": "Créer"
 		},
+		"importN8n": {
+			"button": "Importer depuis n8n",
+			"title": "Importer un workflow n8n",
+			"description": "Transformez un workflow exporté de n8n en automatisation. Rien dans le fichier n’est exécuté et les identifiants ne sont pas importés.",
+			"fileLabel": "Fichier du workflow n8n",
+			"fileHint": "Fichier JSON exporté de n8n, 1 Mo maximum.",
+			"nameLabel": "Nom de l’automatisation",
+			"nameConflict": "Une automatisation nommée « {{name}} » existe déjà. Saisissez un autre nom.",
+			"ready": "Prêt à importer. L’automatisation est créée inactive.",
+			"blocked": "Ce workflow ne peut pas être importé tant que les parties non prises en charge ci-dessous ne sont pas modifiées dans n8n.",
+			"stepsTitle": "Étapes",
+			"notSupported": "Non pris en charge",
+			"unsupportedTitle": "Non pris en charge dans Paca",
+			"warningsTitle": "À vérifier avant l’activation",
+			"secretsHint": "Ces valeurs ont été omises. Saisissez-les dans l’automatisation avant de l’activer.",
+			"importedTitle": "Workflow importé"
+		},
 		"deleteDialog": {
 			"title": "Supprimer l'automatisation",
 			"body": "Voulez-vous vraiment supprimer « {{name}} » ? Cette action est irréversible.",

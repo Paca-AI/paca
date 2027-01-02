@@ -17,7 +17,7 @@ func Parse(data []byte) (*Bundle, error) {
 	if len(data) > MaxFileBytes {
 		return nil, errf("", "file is %d bytes, over the %d-byte limit", len(data), MaxFileBytes)
 	}
-	raw, err := decodeStrictJSON(data)
+	raw, err := DecodeStrictJSON(data)
 	if err != nil {
 		return nil, err
 	}
@@ -36,10 +36,10 @@ func Parse(data []byte) (*Bundle, error) {
 	return &b, nil
 }
 
-// decodeStrictJSON decodes a single JSON document using json.Number for
+// DecodeStrictJSON decodes a single JSON document using json.Number for
 // numbers while rejecting duplicate object keys at any nesting depth,
 // excessive nesting, and trailing tokens after the root value.
-func decodeStrictJSON(data []byte) (any, error) {
+func DecodeStrictJSON(data []byte) (any, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	val, err := decodeStrictValue(dec, "", 0)

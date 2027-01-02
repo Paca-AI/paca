@@ -2940,6 +2940,23 @@
 			"cancel": "Cancelar",
 			"create": "Crear"
 		},
+		"importN8n": {
+			"button": "Importar desde n8n",
+			"title": "Importar un flujo de trabajo de n8n",
+			"description": "Convierte un flujo de trabajo exportado de n8n en una automatización. No se ejecuta nada del archivo y las credenciales no se importan.",
+			"fileLabel": "Archivo del flujo de trabajo de n8n",
+			"fileHint": "Archivo JSON exportado de n8n, hasta 1 MB.",
+			"nameLabel": "Nombre de la automatización",
+			"nameConflict": "Ya existe una automatización llamada «{{name}}». Escribe otro nombre.",
+			"ready": "Listo para importar. La automatización se crea inactiva.",
+			"blocked": "Este flujo de trabajo no se puede importar hasta que cambies en n8n las partes no compatibles que aparecen abajo.",
+			"stepsTitle": "Pasos",
+			"notSupported": "No compatible",
+			"unsupportedTitle": "No compatible con Paca",
+			"warningsTitle": "Revisar antes de activar",
+			"secretsHint": "Estos valores se omitieron. Introdúcelos en la automatización antes de activarla.",
+			"importedTitle": "Flujo de trabajo importado"
+		},
 		"deleteDialog": {
 			"title": "Eliminar automatización",
 			"body": "¿Seguro que quieres eliminar \"{{name}}\"? Esta acción no se puede deshacer.",

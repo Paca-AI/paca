@@ -6,28 +6,33 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
 export function BundleFileField({
+	label,
+	hint,
 	fileName,
 	error,
 	disabled,
 	onFile,
 }: {
+	label?: string;
+	hint?: string;
 	fileName: string;
 	error: string | null;
 	disabled?: boolean;
 	onFile: (file: File | undefined) => void;
 }) {
 	const { t } = useTranslation("projects");
+	const fieldLabel = label ?? t("agents.configBundle.import.fileLabel");
 	const inputRef = useRef<HTMLInputElement>(null);
 
 	return (
 		<div className="space-y-1.5">
-			<Label>{t("agents.configBundle.import.fileLabel")}</Label>
+			<Label>{fieldLabel}</Label>
 			<div className="flex items-center gap-2">
 				<input
 					ref={inputRef}
 					type="file"
 					accept=".json,application/json"
-					aria-label={t("agents.configBundle.import.fileLabel")}
+					aria-label={fieldLabel}
 					className="sr-only"
 					onChange={(e) => {
 						const file = e.target.files?.[0];
@@ -53,7 +58,7 @@ export function BundleFileField({
 				)}
 			</div>
 			<p className="text-xs text-muted-foreground">
-				{t("agents.configBundle.import.fileHint")}
+				{hint ?? t("agents.configBundle.import.fileHint")}
 			</p>
 			{error && <InlineNotice tone="error">{error}</InlineNotice>}
 		</div>

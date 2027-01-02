@@ -2939,6 +2939,23 @@
 			"cancel": "Mégse",
 			"create": "Létrehozás"
 		},
+		"importN8n": {
+			"button": "Importálás n8n-ből",
+			"title": "n8n-munkafolyamat importálása",
+			"description": "Egy n8n-ből exportált munkafolyamatot automatizálássá alakít. A fájlból semmi sem fut le, és a hitelesítő adatok nem kerülnek importálásra.",
+			"fileLabel": "n8n-munkafolyamat fájlja",
+			"fileHint": "n8n-ből exportált JSON-fájl, legfeljebb 1 MB.",
+			"nameLabel": "Automatizálás neve",
+			"nameConflict": "Már létezik „{{name}}” nevű automatizálás. Adj meg másik nevet.",
+			"ready": "Importálásra kész. Az automatizálás inaktívként jön létre.",
+			"blocked": "Ez a munkafolyamat nem importálható, amíg az alábbi nem támogatott részeket nem módosítod az n8n-ben.",
+			"stepsTitle": "Lépések",
+			"notSupported": "Nem támogatott",
+			"unsupportedTitle": "A Paca nem támogatja",
+			"warningsTitle": "Ellenőrizd aktiválás előtt",
+			"secretsHint": "Ezek az értékek kimaradtak. Add meg őket az automatizálásban, mielőtt aktiválod.",
+			"importedTitle": "Munkafolyamat importálva"
+		},
 		"deleteDialog": {
 			"title": "Automatizálás törlése",
 			"body": "Biztosan törli a(z) „{{name}}” automatizálást? Ez a művelet nem vonható vissza.",

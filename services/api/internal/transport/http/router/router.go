@@ -1177,6 +1177,10 @@ func New(deps Deps) http.Handler {
 						// Workflow write is checked by the handler only when the
 						// uploaded bundle contains an Automation.
 						r.With(require.Project(iam.ActionAgentsWrite, iam.ActionProjectMembersWrite), require.AssignNewProjectPrincipalRoles()).Post("/apply", deps.ConfigBundle.ApplyBundle)
+						// An n8n workflow becomes one Automation and nothing else, so
+						// both steps need only what creating an Automation does.
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/n8n/preview", deps.ConfigBundle.PreviewN8nWorkflow)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/n8n/apply", deps.ConfigBundle.ApplyN8nWorkflow)
 					})
 				}
 
